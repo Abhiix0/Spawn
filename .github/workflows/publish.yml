@@ -39,3 +39,23 @@ jobs:
 
       - name: Publish to PyPI
         run: uv publish
+
+  notify-spawnweb:
+    needs: build-and-publish
+    if: ${{ success() && vars.SPAWNWEB_SYNC_ENABLED == 'true' && !github.event.release.prerelease && !github.event.release.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: spawnweb-sync
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Notify Spawnweb after successful PyPI publication
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          SPAWNWEB_REPOSITORY: ${{ vars.SPAWNWEB_REPOSITORY }}
+          GH_TOKEN: ${{ secrets.SPAWNWEB_DISPATCH_TOKEN }}
+        run: bash .github/scripts/notify-spawnweb.sh

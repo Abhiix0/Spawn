@@ -46,6 +46,28 @@ jobs:
       - name: Check formatting
         run: uv run --locked --python ${{ matrix.python-version }} ruff format --check .
 
+      - name: Validate website contract
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        shell: bash
+        env:
+          CONTRACT_PATH: ${{ runner.temp }}/spawn-web-contract.json
+        run: |
+          uv run --locked --no-sync python tools/export_web_contract.py --source-only > "$CONTRACT_PATH"
+          cmp "$CONTRACT_PATH" docs/baseline/spawn-web-contract-source.json
+          uv run --locked --with jsonschema==4.26.0 python - docs/web-contract.schema.json "$CONTRACT_PATH" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          from jsonschema import Draft202012Validator
+
+          schema, manifest = [
+              json.loads(Path(path).read_bytes()) for path in sys.argv[1:]
+          ]
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(manifest)
+          PY
+
   package-smoke:
     if: github.event_name != 'release'
     runs-on: ubuntu-latest
