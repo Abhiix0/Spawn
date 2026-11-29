@@ -97,4 +97,14 @@ schemas, and release changelogs. After updating canonical documentation in
    run `npm run test:docs`, `npm run test:release`, `npm run lint`, and
    `npm run build`.
 
+## Release automation handoff
+
+Post-publish synchronization in `.github/workflows/publish.yml` (`notify-spawnweb`
+job and `.github/scripts/notify-spawnweb.sh`) sends only `{version, tag, source,
+commit}` to `Abhiix0/Spawnweb` after PyPI trusted publishing succeeds, skipping
+prereleases and drafts. Automated dispatch stays disabled until `SPAWNWEB_SYNC_ENABLED`
+is set to `'true'` and `spawnweb-sync` environment credentials are provisioned.
+See `Spawnweb/docs/release-automation.md` for the full permission matrix, owner
+setup checklist, and rollback runbook.
+
 
