@@ -1,16 +1,17 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/Abhiix0/Spawn/main/assets/preview.png" alt="Spawn — scaffold your next project" width="520" />
+  <img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
+</div>
 
-> Eliminate repetitive project setup. Go from zero to a fully structured dev environment in seconds.
+> **Start with your repo.**
 
-Spawn is a local CLI tool that transforms one command into a complete Python project foundation — directories, Git, dependencies, and a virtual environment set up automatically, so you can start building immediately.
+Spawn is an open-source, local-first developer toolkit built to simplify how you start, understand, and work with software projects.
+
+<div align="center">
 
 [![PyPI](https://img.shields.io/pypi/v/spawnio?style=flat-square&color=blue)](https://pypi.org/project/spawnio/)
 [![Downloads](https://img.shields.io/pypi/dm/spawnio?style=flat-square&color=brightgreen)](https://pypi.org/project/spawnio/)
-[![Python](https://img.shields.io/badge/Python-3.12+-blue?style=flat-square)](https://python.org)
-[![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen?style=flat-square)](https://github.com/Abhiix0/spawn/actions)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![uv](https://img.shields.io/badge/Powered%20by-uv-orange?style=flat-square)](https://github.com/astral-sh/uv)
+[![CI](https://img.shields.io/github/actions/workflow/status/Abhiix0/Spawn/ci.yml?style=flat-square&label=build)](https://github.com/Abhiix0/Spawn/actions)
+[![License](https://img.shields.io/github/license/Abhiix0/Spawn?style=flat-square&color=blueviolet)](LICENSE)
 
 </div>
 
@@ -36,9 +37,13 @@ Spawn is a local CLI tool that transforms one command into a complete Python pro
 - [Other Commands](#other-commands)
   - [spawn doctor](#spawn-doctor)
   - [spawn version](#spawn-version)
+  - [spawn onboard](#spawn-onboard)
+  - [spawn diagnose](#spawn-diagnose)
+  - [spawn inspect](#spawn-inspect)
   - [Publish to GitHub](#publish-to-github)
 - [Running the Tests](#running-the-tests)
 - [Roadmap](#roadmap)
+- [What's next](#whats-next)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -46,7 +51,9 @@ Spawn is a local CLI tool that transforms one command into a complete Python pro
 
 ## The Problem Spawn Solves
 
-Every new Python project starts with the same manual ritual:
+Starting a new project and stepping into an existing repository come with different kinds of friction.
+
+New Python projects often begin with the same manual ritual:
 
 ```bash
 mkdir my-project && cd my-project
@@ -59,7 +66,9 @@ python -m venv .venv && source .venv/bin/activate
 
 It's repetitive. It's inconsistent. And you haven't written a single line of *real* code yet.
 
-**Spawn collapses all of that into one command: `spawn create`**
+Existing repositories present a different challenge: understanding the structure, finding entry points and development commands, and identifying missing configuration or potential issues before you can contribute.
+
+**Spawn simplifies both workflows, from creating a project foundation to understanding and maintaining an existing repository.**
 
 ---
 
@@ -935,6 +944,9 @@ All tests should pass. If they don't, please [open an issue](https://github.com/
 
 | Version | Highlight |
 |---|---|
+| **v1.3.0** | `spawn diagnose`: five static Python configuration checks with evidence, suggested next steps, explicit coverage, versioned JSON output and `--fail-on` thresholds for CI |
+| **v1.2.0** | `spawn onboard`: repository entry points, development commands, key files and evidence-backed JSON reports; hardened file access for inspection and onboarding |
+| **v1.1.2** | Security and release hardening: stricter config validation, safer dependency arguments and repair paths, generated-project fixes and non-zero doctor exit codes for unhealthy or invalid projects |
 | **v1.1.1** | Framework detection fix: Python imports read from the AST, so framework code inside strings, docstrings and comments no longer produces findings |
 | **v1.1.0** | `spawn inspect`: static, read-only repository inspection (languages, frameworks, dependencies, package managers, tooling, layout) with human and `--json` output; `spawn --version` |
 | **v1.0.9** | Core hardening: documented exit-code contract (generation, toolchain and publish failures exit non-zero), `--no-uv` honored for templates (file-only extras still written), path-traversal protection for custom structures, `read_project_metadata` extension boundary |
@@ -1006,6 +1018,6 @@ This project is open source under the [MIT License](LICENSE).
 
 <div align="center">
 
-**[ Star on GitHub](https://github.com/Abhiix0/spawn)**  ·  **[ report a bug](https://github.com/Abhiix0/spawn/issues)**  ·  **[ request a Feature](https://github.com/Abhiix0/spawn/issues)**  ·  **[ PyPI](https://pypi.org/project/spawnio/)**
+**[Website](https://spawnio.pages.dev/)** · **[Documentation](https://spawnio.pages.dev/docs)** · **[Report a Bug](https://github.com/Abhiix0/Spawn/issues)** · **[Request a Feature](https://github.com/Abhiix0/Spawn/issues)** · **[PyPI](https://pypi.org/project/spawnio/)**
 
 </div>
