@@ -1,5 +1,6 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/Abhiix0/Spawn/main/assets/preview.png" alt="Spawn — scaffold your next project" width="520" />
+  <img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
+</div>
 
 > Eliminate repetitive project setup. Go from zero to a fully structured dev environment in seconds.
 
