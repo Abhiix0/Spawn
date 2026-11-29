@@ -81,3 +81,20 @@ It may name a version that has already been published. Its origin remains
 the checkout and it is ineligible for production promotion. Import support,
 asset publication and update automation are separate changes.
 
+## Documentation synchronization
+
+Spawn is the authoritative source for CLI contracts, command references, report
+schemas, and release changelogs. After updating canonical documentation in
+`docs/` or CLI/template metadata in `src/spawn/`:
+
+1. Run `uv run --locked pytest tests/test_docs.py tests/test_web_contract.py`
+   and `uv run --locked ruff check . && uv run --locked ruff format --check .`.
+2. Regenerate `docs/baseline/spawn-web-contract-source.json` whenever the
+   contract output changes and review the diff before tagging a release.
+3. In `Spawnweb`, synchronize against the verified tag via
+   `npm run docs:import -- --spawn-root ../Spawn` (or `npm run release:sync`),
+   review changes—especially curated articles marked `requiresVersionReview`—and
+   run `npm run test:docs`, `npm run test:release`, `npm run lint`, and
+   `npm run build`.
+
+
