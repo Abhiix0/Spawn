@@ -1,6 +1,7 @@
 """Export the website contract from a Spawn checkout and its installed CLI."""
 
 import argparse
+import enum
 import hashlib
 import json
 import re
@@ -82,7 +83,12 @@ def command_contract(command_id, command):
             arguments.append({"id": param.name, **fields})
             continue
         option_id, *_ = param.opts
-        choices = getattr(param.type, "choices", None)
+        param_type = getattr(param, "type", None)
+        choices = getattr(param_type, "choices", None)
+        if choices is None:
+            annotation = getattr(getattr(param, "type_descriptor", None), "annotation", None)
+            if isinstance(annotation, type) and issubclass(annotation, enum.Enum):
+                choices = [member.value for member in annotation]
         if option_id == "--license":
             if command_id == "create":
                 choices = SUPPORTED_LICENSES
