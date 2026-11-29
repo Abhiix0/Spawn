@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-Spawn is a Python CLI tool built with Typer and Rich. It scaffolds new Python projects from templates, optionally publishes them to GitHub, and scores existing projects for environment health.
+Spawn is a Python CLI tool built with Typer and Rich. It scaffolds new Python projects from templates, optionally publishes them to GitHub, scores existing projects for environment health, and performs read-only repository inspection, onboarding, and static diagnostics.
 
-The three main capabilities are **project generation** (`spawn create`), **GitHub publishing** (optional post-create flow), and **environment health checking** (`spawn doctor`).
+The main capabilities are **project generation** (`spawn create`), **GitHub publishing** (optional post-create flow), **environment health checking** (`spawn doctor`), **static repository inspection** (`spawn inspect`), **repository onboarding** (`spawn onboard`), and **static Python diagnostics** (`spawn diagnose`).
 
 ## 2. Technology Stack
 
@@ -25,7 +25,7 @@ Entry point: `spawn.cli.app:main` (defined in `pyproject.toml` as `[project.scri
 src/spawn/
 ├── __init__.py         # __version__ via importlib.metadata, with source fallback kept in sync with pyproject.toml
 ├── cli/
-│   ├── app.py          # Typer app: create, version (and --version), doctor, inspect commands
+│   ├── app.py          # Typer app: create, version (and --version), doctor, inspect, onboard, diagnose commands
 │   ├── inspect_render.py # Rich rendering of an InspectionReport for `spawn inspect`
 │   ├── noninteractive.py # Build config from CLI flags or JSON config file
 │   └── prompts.py      # Interactive prompts; derives menu from registry
