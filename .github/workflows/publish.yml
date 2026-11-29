@@ -6,6 +6,7 @@ on:
 
 jobs:
   verify:
+    if: github.repository == 'Abhiix0/Spawn'
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml

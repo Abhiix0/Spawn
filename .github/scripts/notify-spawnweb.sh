@@ -9,8 +9,12 @@ if [[ ! ${RELEASE_TAG:-} =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$
 fi
 
 repo_pattern='^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
+canonical_source='Abhiix0/Spawn'
+if [[ ${GITHUB_REPOSITORY:-} != "$canonical_source" ]]; then
+  echo 'Spawnweb dispatch requires the canonical Abhiix0/Spawn publisher.' >&2
+  exit 1
+fi
 if [[ ! ${SPAWNWEB_REPOSITORY:-} =~ $repo_pattern ||
-      ! ${GITHUB_REPOSITORY:-} =~ $repo_pattern ||
       ! ${GITHUB_SHA:-} =~ ^[a-f0-9]{40}$ ]]; then
   echo 'Spawnweb sync requires valid source and destination repository names and a 40-char source commit.' >&2
   exit 1
@@ -28,7 +32,7 @@ fi
 payload=$(jq -cn \
   --arg version "$expected_version" \
   --arg tag "$RELEASE_TAG" \
-  --arg source "$GITHUB_REPOSITORY" \
+  --arg source "$canonical_source" \
   --arg commit "$GITHUB_SHA" \
   '{event_type: "spawn-release-published", client_payload: {$version, $tag, $source, $commit}}')
 

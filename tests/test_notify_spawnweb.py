@@ -83,6 +83,7 @@ def test_publish_workflow_isolates_credentials_and_guards_dispatch():
     notify_block = text.split("notify-spawnweb:", 1)[1]
 
     assert "environment: pypi" in build_block
+    assert "if: github.repository == 'Abhiix0/Spawn'" in text
     assert "id-token: write" in build_block
     assert "SPAWNWEB_" not in build_block
 
@@ -147,6 +148,24 @@ def test_notify_script_dry_run_prerelease_validation_and_missing_secret(tmp_path
         },
     }
     assert not gh_calls.exists()
+
+    for source in ("Vedikgannoji/Spawn", "other/Spawn", "", "invalid source"):
+        rejected = subprocess.run(
+            [bash, str(NOTIFY_SCRIPT)],
+            cwd=ROOT,
+            env={
+                **base_env,
+                "GITHUB_REPOSITORY": source,
+                "RELEASE_TAG": f"v{project_ver}",
+                "SPAWNWEB_DISPATCH_DRY_RUN": "true",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert rejected.returncode == 1
+        assert "canonical Abhiix0/Spawn" in rejected.stderr
+        assert not gh_calls.exists()
 
     # 2. Prerelease tags are skipped cleanly without calling gh
     pre = subprocess.run(
