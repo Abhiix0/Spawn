@@ -2,9 +2,9 @@
   <img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
 </div>
 
-> Eliminate repetitive project setup. Go from zero to a fully structured dev environment in seconds.
+> **Start with your repo.**
 
-Spawn is a local CLI tool that transforms one command into a complete Python project foundation — directories, Git, dependencies, and a virtual environment set up automatically, so you can start building immediately.
+Spawn is an open-source, local-first developer toolkit built to simplify how you start, understand, and work with software projects.
 
 [![PyPI](https://img.shields.io/pypi/v/spawnio?style=flat-square&color=blue)](https://pypi.org/project/spawnio/)
 [![Downloads](https://img.shields.io/pypi/dm/spawnio?style=flat-square&color=brightgreen)](https://pypi.org/project/spawnio/)
