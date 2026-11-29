@@ -86,7 +86,9 @@ def command_contract(command_id, command):
         param_type = getattr(param, "type", None)
         choices = getattr(param_type, "choices", None)
         if choices is None:
-            annotation = getattr(getattr(param, "type_descriptor", None), "annotation", None)
+            annotation = getattr(
+                getattr(param, "type_descriptor", None), "annotation", None
+            )
             if isinstance(annotation, type) and issubclass(annotation, enum.Enum):
                 choices = [member.value for member in annotation]
         if option_id == "--license":
