@@ -62,6 +62,8 @@ DOCUMENTATION = {
     "changelog": ("docs/changelog.md", None),
     "exit-codes": ("docs/commands.md", "exit-codes"),
     "inspection-contract": ("docs/inspection/inspection-contract.md", None),
+    "safe-discovery": ("docs/inspection/safe-discovery.md", None),
+    "supported-technologies": ("docs/inspection/supported-technologies.md", None),
     "onboarding-report": ("docs/onboarding-report.md", None),
     "diagnostics-report": ("docs/diagnostics-report.md", None),
 }
