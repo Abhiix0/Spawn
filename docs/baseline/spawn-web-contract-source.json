@@ -549,9 +549,17 @@
         "anchor": null,
         "path": "docs/release-notes/v1.3.0.md"
       },
+      "safe-discovery": {
+        "anchor": null,
+        "path": "docs/inspection/safe-discovery.md"
+      },
       "spawn": {
         "anchor": "spawn-no-arguments",
         "path": "docs/commands.md"
+      },
+      "supported-technologies": {
+        "anchor": null,
+        "path": "docs/inspection/supported-technologies.md"
       },
       "version": {
         "anchor": "spawn-version",
