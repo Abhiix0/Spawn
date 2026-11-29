@@ -1,8 +1,8 @@
 <div align="center">
+  <img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
+</div>
 
-<img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
-
-### Start with your repo.
+> **Start with your repo.**
 
 Spawn is an open-source, local-first developer toolkit built to simplify how you start, understand, and work with software projects.
 
