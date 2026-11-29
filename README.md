@@ -6,12 +6,13 @@
 
 Spawn is an open-source, local-first developer toolkit built to simplify how you start, understand, and work with software projects.
 
-[![PyPI](https://img.shields.io/pypi/v/spawnio?style=flat-square&color=blue)](https://pypi.org/project/spawnio/)
-[![Downloads](https://img.shields.io/pypi/dm/spawnio?style=flat-square&color=brightgreen)](https://pypi.org/project/spawnio/)
-[![Python](https://img.shields.io/badge/Python-3.12+-blue?style=flat-square)](https://python.org)
-[![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen?style=flat-square)](https://github.com/Abhiix0/spawn/actions)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![uv](https://img.shields.io/badge/Powered%20by-uv-orange?style=flat-square)](https://github.com/astral-sh/uv)
+[![PyPI](https://img.shields.io/pypi/v/spawnio?style=flat-square&logo=pypi&logoColor=E8E6DF&labelColor=161B22&color=E8E6DF)](https://pypi.org/project/spawnio/)
+[![Downloads](https://img.shields.io/pypi/dm/spawnio?style=flat-square&labelColor=161B22&color=E8E6DF)](https://pypi.org/project/spawnio/)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-E8E6DF?style=flat-square&logo=python&logoColor=E8E6DF&labelColor=161B22)](https://python.org)
+[![License](https://img.shields.io/badge/License-MIT-E8E6DF?style=flat-square&labelColor=161B22)](LICENSE)
+[![uv](https://img.shields.io/badge/Powered%20by-uv-E8E6DF?style=flat-square&logo=uv&logoColor=E8E6DF&labelColor=161B22)](https://github.com/astral-sh/uv)
+
+**[Website](https://spawnio.pages.dev/)** · **[Documentation](https://spawnio.pages.dev/docs)** · **[PyPI](https://pypi.org/project/spawnio/)** · **[Changelog](https://github.com/Abhiix0/Spawn/releases)**
 
 </div>
 
