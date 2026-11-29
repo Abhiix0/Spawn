@@ -1,17 +1,26 @@
 <div align="center">
+
   <img src="./assets/spawn-logo.svg" alt="Spawn" width="420" />
-</div>
 
-> **Start with your repo.**
+  <h3>Start with your repo.</h3>
 
-Spawn is an open-source, local-first developer toolkit built to simplify how you start, understand, and work with software projects.
+  <p>
+    An open-source, local-first developer toolkit built to simplify<br/>
+    how you start, understand, and work with software projects.
+  </p>
 
-[![PyPI](https://img.shields.io/pypi/v/spawnio?style=flat-square&color=blue)](https://pypi.org/project/spawnio/)
-[![Downloads](https://img.shields.io/pypi/dm/spawnio?style=flat-square&color=brightgreen)](https://pypi.org/project/spawnio/)
-[![CI](https://img.shields.io/github/actions/workflow/status/Abhiix0/Spawn/ci.yml?style=flat-square&label=build)](https://github.com/Abhiix0/Spawn/actions)
-[![License](https://img.shields.io/github/license/Abhiix0/Spawn?style=flat-square&color=blueviolet)](LICENSE)
+  <p>
+    <a href="https://pypi.org/project/spawnio/"><img src="https://img.shields.io/pypi/v/spawnio?style=flat-square&color=0078D4" alt="PyPI"/></a>
+    <a href="https://pypi.org/project/spawnio/"><img src="https://img.shields.io/pypi/dm/spawnio?style=flat-square&color=2EA043" alt="Downloads"/></a>
+    <a href="https://github.com/Abhiix0/Spawn/actions"><img src="https://img.shields.io/github/actions/workflow/status/Abhiix0/Spawn/ci.yml?style=flat-square&label=build" alt="Build"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/Abhiix0/Spawn?style=flat-square&color=8957E5" alt="License"/></a>
+  </p>
 
-**[spawnio.pages.dev](https://spawnio.pages.dev/)**
+  <p>
+    <a href="https://spawnio.pages.dev/"><strong>Website ↗</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://spawnio.pages.dev/docs"><strong>Documentation ↗</strong></a>
+  </p>
 
 </div>
 
