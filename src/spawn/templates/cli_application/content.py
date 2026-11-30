@@ -91,7 +91,6 @@ import click
 @click.group()
 def main() -> None:
     \"\"\"CLI tool for {project_name}.\"\"\"
-    pass
 
 
 @main.command()
@@ -194,6 +193,7 @@ import sys
 def test_hello_command() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "src.main", "hello"],
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -294,7 +294,6 @@ import click
 @click.group()
 def main() -> None:
     \"\"\"Interactive CLI for {project_name}.\"\"\"
-    pass
 
 
 @main.command()
@@ -368,6 +367,7 @@ def test_greet_command() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "src.main", "greet"],
         input="Alice\\n",
+        check=False,
         capture_output=True,
         text=True,
     )

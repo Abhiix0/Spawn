@@ -3,9 +3,9 @@ INIT_CONTENT = ""
 # ─── Shared content ───────────────────────────────────────────────────────
 
 CHAT_CONTENT = """\
-from src.providers.llm import get_llm_response
-from src.memory.history import append_user, append_assistant, get_history
 from src.config.settings import get_system_prompt
+from src.memory.history import append_assistant, append_user, get_history
+from src.providers.llm import get_llm_response
 
 
 def get_response(user_input: str) -> str:
@@ -101,7 +101,7 @@ import os
 
 from pydantic_ai import Agent
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -119,7 +119,7 @@ import os
 
 from pydantic_ai import Agent
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -137,7 +137,7 @@ import os
 
 from pydantic_ai import Agent
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -157,7 +157,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -183,7 +183,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -204,7 +204,7 @@ import os
 
 from pydantic_ai import Agent
 
-from src.memory.history import get_pai_history, append_pai_messages
+from src.memory.history import append_pai_messages, get_pai_history
 
 
 def get_llm_response(messages: list[dict], system_prompt: str) -> str:
@@ -538,26 +538,30 @@ from src.chatbot.chat import get_response
 
 
 def test_get_response_returns_string():
-    with patch("src.chatbot.chat.get_llm_response", return_value="Hello!"):
-        with patch(
-            "src.chatbot.chat.get_system_prompt", return_value="You are helpful."
-        ):
-            result = get_response("Hi")
+    with (
+        patch("src.chatbot.chat.get_llm_response", return_value="Hello!"),
+        patch("src.chatbot.chat.get_system_prompt", return_value="You are helpful."),
+    ):
+        result = get_response("Hi")
     assert isinstance(result, str)
     assert result == "Hello!"
 
 
 def test_generate_response_mock():
-    with patch("src.chatbot.chat.get_llm_response", return_value="Mocked response"):
-        with patch("src.chatbot.chat.get_system_prompt", return_value="prompt"):
-            result = get_response("test input")
+    with (
+        patch("src.chatbot.chat.get_llm_response", return_value="Mocked response"),
+        patch("src.chatbot.chat.get_system_prompt", return_value="prompt"),
+    ):
+        result = get_response("test input")
     assert result == "Mocked response"
 
 
 def test_get_response_non_empty():
-    with patch("src.chatbot.chat.get_llm_response", return_value="Sure!"):
-        with patch("src.chatbot.chat.get_system_prompt", return_value="prompt"):
-            result = get_response("Tell me something")
+    with (
+        patch("src.chatbot.chat.get_llm_response", return_value="Sure!"),
+        patch("src.chatbot.chat.get_system_prompt", return_value="prompt"),
+    ):
+        result = get_response("Tell me something")
     assert result != ""
 """
 

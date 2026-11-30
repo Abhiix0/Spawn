@@ -40,8 +40,8 @@ NOTEBOOK_CONTENT = json.dumps(
                 "metadata": {},
                 "outputs": [],
                 "source": [
-                    "import pandas as pd\n",
                     "import matplotlib.pyplot as plt\n",
+                    "import pandas as pd\n",
                     "\n",
                     'df = pd.read_csv("data/sample.csv", parse_dates=["date"])\n',
                     "df.head()",

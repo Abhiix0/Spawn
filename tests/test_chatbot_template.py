@@ -513,7 +513,7 @@ def test_pydantic_ai_imports_memory_functions(provider):
     t = ChatbotTemplate(framework="pydantic-ai", provider=provider)
     files = dict(t.starter_files)
     llm = files["src/providers/llm.py"]
-    assert "from src.memory.history import get_pai_history, append_pai_messages" in llm
+    assert "from src.memory.history import append_pai_messages, get_pai_history" in llm
 
 
 # ─── Dependency simplification ───────────────────────────────────────────
