@@ -44,7 +44,14 @@ def calculate(expression: str) -> str:
         return str(result)
     except ZeroDivisionError:
         return "Error: division by zero"
-    except Exception as e:
+    except (
+        ArithmeticError,
+        MemoryError,
+        RecursionError,
+        SyntaxError,
+        TypeError,
+        ValueError,
+    ) as e:
         return f"Error: {{e}}"
 """
 
@@ -109,7 +116,7 @@ def run_agent(user_input: str) -> str:
 """
 
 PYDANTIC_AI_TEST_CONTENT = """\
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from src.tools.calculator import calculate
 
@@ -183,7 +190,7 @@ def run_agent(user_input: str) -> str:
 """
 
 OPENAI_AGENTS_TEST_CONTENT = """\
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from src.tools.calculator import calculate
 

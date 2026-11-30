@@ -249,6 +249,7 @@ def version():
 def doctor(
     path: str = typer.Argument(
         default=".",
+        metavar="PATH",
         help="Path to the project directory to check. Defaults to current directory.",
     ),
     fix: bool = typer.Option(
@@ -384,6 +385,7 @@ def doctor(
 def inspect_command(
     path: str = typer.Argument(
         ".",
+        metavar="PATH",
         help="Path to the repository to inspect. Defaults to current directory.",
     ),
     json_output: bool = typer.Option(
@@ -440,7 +442,7 @@ def inspect_command(
 @app.command(name="onboard")
 def onboard_command(
     path: str = typer.Argument(
-        ".", help="Repository directory. Defaults to current directory."
+        ".", metavar="PATH", help="Repository directory. Defaults to current directory."
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Print a versioned JSON report on stdout."
@@ -506,7 +508,7 @@ DIAGNOSE_PARTIAL_EXIT_CODE = 9
 @app.command(name="diagnose")
 def diagnose_command(
     path: str = typer.Argument(
-        ".", help="Repository directory. Defaults to current directory."
+        ".", metavar="PATH", help="Repository directory. Defaults to current directory."
     ),
     json_output: bool = typer.Option(
         False, "--json", help="Print the versioned JSON report."

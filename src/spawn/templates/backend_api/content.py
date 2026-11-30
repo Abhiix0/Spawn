@@ -120,6 +120,7 @@ INIT_CONTENT = ""
 
 FLASK_APP_INIT_CONTENT = """\
 from flask import Flask
+
 from app.config import Config
 
 
@@ -165,6 +166,7 @@ if __name__ == "__main__":
 
 FLASK_TEST_HEALTH_CONTENT = """\
 import pytest
+
 from app import create_app
 
 
@@ -306,7 +308,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 """
 
 DJANGO_URLS_CONTENT = """\
-from django.urls import path, include
+from django.urls import include, path
 
 urlpatterns = [
     path("", include("apps.health.urls")),
@@ -315,6 +317,7 @@ urlpatterns = [
 
 DJANGO_ASGI_CONTENT = """\
 import os
+
 from django.core.asgi import get_asgi_application
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
@@ -324,6 +327,7 @@ application = get_asgi_application()
 
 DJANGO_WSGI_CONTENT = """\
 import os
+
 from django.core.wsgi import get_wsgi_application
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
@@ -341,6 +345,7 @@ def health_check(request):
 
 DJANGO_HEALTH_URLS_CONTENT = """\
 from django.urls import path
+
 from apps.health.views import health_check
 
 urlpatterns = [
@@ -349,8 +354,9 @@ urlpatterns = [
 """
 
 DJANGO_CONFTEST_CONTENT = """\
-import django
 import os
+
+import django
 
 
 def pytest_configure():
@@ -359,7 +365,7 @@ def pytest_configure():
 """
 
 DJANGO_HEALTH_TESTS_CONTENT = """\
-from django.test import TestCase, Client
+from django.test import Client, TestCase
 
 
 class HealthCheckTestCase(TestCase):
