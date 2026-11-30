@@ -6,6 +6,7 @@ on:
 
 jobs:
   verify:
+    if: github.repository == 'Abhiix0/Spawn'
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
@@ -19,12 +20,12 @@ jobs:
       id-token: write  # required for trusted publishing
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
 
       - name: Set up Python
         run: uv python install 3.12
@@ -39,3 +40,34 @@ jobs:
 
       - name: Publish to PyPI
         run: uv publish
+
+  notify-spawnweb:
+    needs: build-and-publish
+    if: ${{ success() && vars.SPAWNWEB_SYNC_ENABLED == 'true' && !github.event.release.prerelease && !github.event.release.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: spawnweb-sync
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Mint short-lived GitHub App token for Spawnweb dispatch
+        id: app-token
+        if: ${{ vars.SPAWNWEB_AUTH_MODE == 'github-app' }}
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.SPAWNWEB_APP_ID }}
+          private-key: ${{ secrets.SPAWNWEB_APP_PRIVATE_KEY }}
+          owner: ${{ vars.SPAWNWEB_REPOSITORY_OWNER || github.repository_owner }}
+          repositories: ${{ vars.SPAWNWEB_REPOSITORY_NAME || 'Spawnweb' }}
+          permission-contents: write
+      - name: Notify Spawnweb after successful PyPI publication
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          SPAWNWEB_REPOSITORY: ${{ vars.SPAWNWEB_REPOSITORY }}
+          SPAWNWEB_DISPATCH_DRY_RUN: ${{ vars.SPAWNWEB_DISPATCH_DRY_RUN || 'false' }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.SPAWNWEB_DISPATCH_TOKEN }}
+        run: bash .github/scripts/notify-spawnweb.sh

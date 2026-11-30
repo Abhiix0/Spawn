@@ -49,6 +49,7 @@ include = [
     "/src",
     "/tests",
     "/docs",
+    "/tools/export_web_contract.py",
     "/README.md",
     "/LICENSE",
     "/pyproject.toml",

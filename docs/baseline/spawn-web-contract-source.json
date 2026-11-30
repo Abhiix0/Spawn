@@ -1,0 +1,829 @@
+{
+  "contract": {
+    "commands": [
+      {
+        "arguments": [],
+        "id": "create",
+        "options": [
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--claude-md",
+              "--no-claude-md"
+            ],
+            "id": "--claude-md",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": "Applies to the cli template.",
+            "default": null,
+            "flags": [
+              "--cli-type"
+            ],
+            "id": "--cli-type",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Enables non-interactive mode and takes precedence over template flags.",
+            "default": null,
+            "flags": [
+              "--config"
+            ],
+            "id": "--config",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Applies to the data template.",
+            "default": null,
+            "flags": [
+              "--data-type"
+            ],
+            "id": "--data-type",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--dry-run"
+            ],
+            "id": "--dry-run",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": "Comma-separated choices depend on the template.",
+            "default": null,
+            "flags": [
+              "--extras"
+            ],
+            "id": "--extras",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Choices and the resolved default depend on the template.",
+            "default": null,
+            "flags": [
+              "--framework"
+            ],
+            "id": "--framework",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": true,
+            "flags": [
+              "--git",
+              "--no-git"
+            ],
+            "id": "--git",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": [
+              "mit",
+              "none"
+            ],
+            "condition": null,
+            "default": "mit",
+            "flags": [
+              "--license"
+            ],
+            "id": "--license",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Enables non-interactive mode. Requires --template without --config.",
+            "default": null,
+            "flags": [
+              "--name"
+            ],
+            "id": "--name",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Choices and the resolved default depend on the template and framework.",
+            "default": null,
+            "flags": [
+              "--provider"
+            ],
+            "id": "--provider",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Required with --name without --config. Custom structure uses the interactive flow.",
+            "default": null,
+            "flags": [
+              "--template"
+            ],
+            "id": "--template",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": true,
+            "flags": [
+              "--uv",
+              "--no-uv"
+            ],
+            "id": "--uv",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--yes",
+              "-y"
+            ],
+            "id": "--yes",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn create [OPTIONS]"
+      },
+      {
+        "arguments": [
+          {
+            "default": ".",
+            "id": "path",
+            "required": false
+          }
+        ],
+        "id": "diagnose",
+        "options": [
+          {
+            "choices": [
+              "warning",
+              "error"
+            ],
+            "condition": "Applies to complete analysis. Partial analysis always exits 9.",
+            "default": null,
+            "flags": [
+              "--fail-on"
+            ],
+            "id": "--fail-on",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--json"
+            ],
+            "id": "--json",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": "Affects human output only.",
+            "default": false,
+            "flags": [
+              "--no-color"
+            ],
+            "id": "--no-color",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": "Affects human output only.",
+            "default": false,
+            "flags": [
+              "--verbose"
+            ],
+            "id": "--verbose",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn diagnose [OPTIONS] [PATH]"
+      },
+      {
+        "arguments": [
+          {
+            "default": ".",
+            "id": "path",
+            "required": false
+          }
+        ],
+        "id": "doctor",
+        "options": [
+          {
+            "choices": null,
+            "condition": "Requires --fix.",
+            "default": false,
+            "flags": [
+              "--dry-run"
+            ],
+            "id": "--dry-run",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--fix"
+            ],
+            "id": "--fix",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": [
+              "mit"
+            ],
+            "condition": "Requires --fix. Accepts mit.",
+            "default": null,
+            "flags": [
+              "--license"
+            ],
+            "id": "--license",
+            "required": false,
+            "takesValue": true
+          },
+          {
+            "choices": null,
+            "condition": "Requires --fix.",
+            "default": false,
+            "flags": [
+              "--yes",
+              "-y"
+            ],
+            "id": "--yes",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn doctor [OPTIONS] [PATH]"
+      },
+      {
+        "arguments": [
+          {
+            "default": ".",
+            "id": "path",
+            "required": false
+          }
+        ],
+        "id": "inspect",
+        "options": [
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--json"
+            ],
+            "id": "--json",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--verbose",
+              "-v"
+            ],
+            "id": "--verbose",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn inspect [OPTIONS] [PATH]"
+      },
+      {
+        "arguments": [
+          {
+            "default": ".",
+            "id": "path",
+            "required": false
+          }
+        ],
+        "id": "onboard",
+        "options": [
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--json"
+            ],
+            "id": "--json",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--no-color"
+            ],
+            "id": "--no-color",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--verbose"
+            ],
+            "id": "--verbose",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn onboard [OPTIONS] [PATH]"
+      },
+      {
+        "arguments": [],
+        "id": "spawn",
+        "options": [
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--install-completion"
+            ],
+            "id": "--install-completion",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--show-completion"
+            ],
+            "id": "--show-completion",
+            "required": false,
+            "takesValue": false
+          },
+          {
+            "choices": null,
+            "condition": null,
+            "default": false,
+            "flags": [
+              "--version"
+            ],
+            "id": "--version",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn [OPTIONS] COMMAND [ARGS]..."
+      },
+      {
+        "arguments": [],
+        "id": "version",
+        "options": [
+          {
+            "choices": null,
+            "condition": null,
+            "default": null,
+            "flags": [
+              "--help"
+            ],
+            "id": "--help",
+            "required": false,
+            "takesValue": false
+          }
+        ],
+        "usage": "spawn version [OPTIONS]"
+      }
+    ],
+    "documentation": {
+      "architecture": {
+        "anchor": null,
+        "path": "docs/architecture.md"
+      },
+      "changelog": {
+        "anchor": null,
+        "path": "docs/changelog.md"
+      },
+      "create": {
+        "anchor": "spawn-create",
+        "path": "docs/commands.md"
+      },
+      "diagnose": {
+        "anchor": "spawn-diagnose",
+        "path": "docs/commands.md"
+      },
+      "diagnostics-report": {
+        "anchor": null,
+        "path": "docs/diagnostics-report.md"
+      },
+      "doctor": {
+        "anchor": "spawn-doctor",
+        "path": "docs/commands.md"
+      },
+      "exit-codes": {
+        "anchor": "exit-codes",
+        "path": "docs/commands.md"
+      },
+      "getting-started": {
+        "anchor": null,
+        "path": "docs/getting-started.md"
+      },
+      "inspect": {
+        "anchor": "spawn-inspect",
+        "path": "docs/commands.md"
+      },
+      "inspection-contract": {
+        "anchor": null,
+        "path": "docs/inspection/inspection-contract.md"
+      },
+      "onboard": {
+        "anchor": "spawn-onboard",
+        "path": "docs/commands.md"
+      },
+      "onboarding-report": {
+        "anchor": null,
+        "path": "docs/onboarding-report.md"
+      },
+      "release-notes": {
+        "anchor": null,
+        "path": "docs/release-notes/v1.3.0.md"
+      },
+      "safe-discovery": {
+        "anchor": null,
+        "path": "docs/inspection/safe-discovery.md"
+      },
+      "spawn": {
+        "anchor": "spawn-no-arguments",
+        "path": "docs/commands.md"
+      },
+      "supported-technologies": {
+        "anchor": null,
+        "path": "docs/inspection/supported-technologies.md"
+      },
+      "version": {
+        "anchor": "spawn-version",
+        "path": "docs/commands.md"
+      }
+    },
+    "exitCodes": [
+      {
+        "code": 0,
+        "meaning": "Success."
+      },
+      {
+        "code": 1,
+        "meaning": "Invalid input or config, or a Doctor score below 50%."
+      },
+      {
+        "code": 2,
+        "meaning": "CLI usage error."
+      },
+      {
+        "code": 3,
+        "meaning": "Filesystem error."
+      },
+      {
+        "code": 4,
+        "meaning": "Toolchain error."
+      },
+      {
+        "code": 5,
+        "meaning": "Generation or template error."
+      },
+      {
+        "code": 6,
+        "meaning": "GitHub publish error."
+      },
+      {
+        "code": 7,
+        "meaning": "Invalid repository path or failed discovery."
+      },
+      {
+        "code": 8,
+        "meaning": "Complete analysis met the requested threshold."
+      },
+      {
+        "code": 9,
+        "meaning": "Partial analysis, regardless of threshold."
+      },
+      {
+        "code": 10,
+        "meaning": "Unexpected error."
+      },
+      {
+        "code": 130,
+        "meaning": "Cancelled."
+      }
+    ],
+    "package": {
+      "name": "spawnio",
+      "requiresPython": ">=3.12",
+      "version": "1.3.0"
+    },
+    "releaseReferences": {
+      "pypiProject": "https://pypi.org/project/spawnio/",
+      "repository": "https://github.com/Abhiix0/spawn"
+    },
+    "schemaVersion": 1,
+    "templates": [
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [
+          "pydantic-ai",
+          "openai-agents"
+        ],
+        "id": "agent",
+        "mode": "registry",
+        "name": "AI Agent",
+        "providersByFramework": {
+          "openai-agents": [
+            "openai",
+            "openrouter"
+          ],
+          "pydantic-ai": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "openrouter",
+            "ollama",
+            "groq"
+          ]
+        }
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [],
+        "id": "automation",
+        "mode": "registry",
+        "name": "Automation Tool",
+        "providersByFramework": {}
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "docker",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [
+          "fastapi",
+          "flask",
+          "django"
+        ],
+        "id": "backend-api",
+        "mode": "registry",
+        "name": "Backend API",
+        "providersByFramework": {}
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "rich",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [
+          "pydantic-ai",
+          "openai-sdk",
+          "litellm"
+        ],
+        "id": "chatbot",
+        "mode": "registry",
+        "name": "AI Chatbot",
+        "providersByFramework": {
+          "litellm": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "openrouter",
+            "ollama",
+            "groq"
+          ],
+          "openai-sdk": [
+            "openai",
+            "gemini",
+            "openrouter",
+            "groq"
+          ],
+          "pydantic-ai": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "openrouter",
+            "ollama",
+            "groq"
+          ]
+        }
+      },
+      {
+        "cliTypes": [
+          "utility",
+          "interactive"
+        ],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [
+          "typer",
+          "click",
+          "argparse"
+        ],
+        "id": "cli",
+        "mode": "registry",
+        "name": "CLI Application",
+        "providersByFramework": {}
+      },
+      {
+        "id": "custom",
+        "mode": "interactive",
+        "name": "Custom Structure"
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [
+          "Data Analysis",
+          "Dashboard",
+          "ETL Pipeline",
+          "Machine Learning"
+        ],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [],
+        "id": "data",
+        "mode": "registry",
+        "name": "Data Project",
+        "providersByFramework": {}
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [],
+        "id": "mcp",
+        "mode": "registry",
+        "name": "MCP Server",
+        "providersByFramework": {}
+      },
+      {
+        "cliTypes": [],
+        "dataTypes": [],
+        "extras": [
+          "ruff",
+          "pytest",
+          "github-actions",
+          "pre-commit",
+          "mypy"
+        ],
+        "frameworks": [],
+        "id": "rag",
+        "mode": "registry",
+        "name": "RAG System",
+        "providersByFramework": {}
+      }
+    ]
+  },
+  "provenance": {
+    "kind": "source-only"
+  }
+}

@@ -7,6 +7,7 @@ from spawn.cli.app import DIAGNOSE_FINDINGS_EXIT_CODE, DIAGNOSE_PARTIAL_EXIT_COD
 from spawn.cli.errors import UNEXPECTED_EXIT_CODE
 from spawn.core import exceptions
 from spawn.inspection import exceptions as inspection_exceptions
+from spawn.utils.doctor import ProjectHealthChecker
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = ROOT / "docs" / "commands.md"
@@ -47,3 +48,16 @@ def test_no_load_project_references():
         if "load_project" in f.read_text(encoding="utf-8")
     ]
     assert offenders == []
+
+
+def test_doctor_weights_table_matches_code():
+    text = COMMANDS.read_text(encoding="utf-8")
+    section = text.split("**All checks**", 1)[1].split("**Max score:", 1)[0]
+    weights = [
+        int(m)
+        for m in re.findall(r"^\|\s*[^|]+\|\s*[^|]+\|\s*(\d+)\s*\|$", section, re.M)
+    ]
+    checks = ProjectHealthChecker().run_all_checks()
+    assert len(weights) == len(checks)
+    assert sorted(weights) == sorted(check.weight for check in checks)
+    assert sum(weights) == sum(check.weight for check in checks) == 135

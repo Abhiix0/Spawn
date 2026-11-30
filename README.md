@@ -85,7 +85,7 @@ Existing repositories present a different challenge: understanding the structure
 | **Agent context files** | Every project ships an `AGENTS.md`; add `--claude-md` for an identical `CLAUDE.md` alongside it |
 | **Arrow-key menus** | Every prompt in `spawn create` is arrow-key/spacebar driven, not typed numbers |
 | **GitHub publishing** | Connects your project to an existing GitHub repo and pushes the initial commit |
-| **spawn doctor** | Scores your project's health out of 100, with per-category breakdowns and a prioritized next step |
+| **spawn doctor** | Scores your project's health out of 135, with per-category breakdowns and a prioritized next step |
 | **spawn doctor --fix** | Fixes missing files and config automatically — never overwrites, never installs packages |
 | **spawn inspect** | Static, read-only summary of a repository: languages, frameworks, dependencies, package managers, tooling and layout, as text or JSON |
 | **spawn onboard** | Quick read-only guide to a repository's entry points, developer commands and key files |
@@ -724,7 +724,7 @@ spawn create --config spawn.json
 
 ### `spawn doctor`
 
-Scores your project's health out of 100 — per-category breakdowns, tiered recommendations, and a single prioritized next step.
+Scores your project's health out of 135 — percentage and per-category breakdowns, tiered recommendations, and a single prioritized next step.
 
 ```bash
 spawn doctor

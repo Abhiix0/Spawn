@@ -404,7 +404,7 @@ If `--claude-md` was passed (or `"claude_md": true` in the config file), a `CLAU
   "intent": "backend-api",
   "framework": "fastapi",
   "provider": null,
-  "spawn_version": "1.1.2",
+  "spawn_version": "1.3.0",
   "created_at": "2026-01-01T00:00:00+00:00",
   "generator": "blueprint",
   "git": true,
@@ -506,7 +506,7 @@ spawn doctor --fix --license mit
 | pyproject.toml | Configuration | 10 |
 | .env.example | Configuration | 5 |
 | Ruff configured | Code Quality | 10 |
-| Type checker | Code Quality | 5 |
+| Type checker | Code Quality | 10 |
 | Pre-commit | Code Quality | 5 |
 | Dockerfile | Automation | 10 |
 | GitHub Actions | Automation | 10 |
