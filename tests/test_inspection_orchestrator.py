@@ -329,7 +329,7 @@ def _state_finding(state):
     return fnd("s", state, ev, detail=f"d-{state.value}")
 
 
-@pytest.mark.parametrize("hi,lo", itertools.combinations(ORDER, 2))
+@pytest.mark.parametrize("hi,lo", tuple(itertools.combinations(ORDER, 2)))
 def test_precedence_matrix(tmp_path, hi, lo):
     for order in ([hi, lo], [lo, hi]):
         r = inspect(
