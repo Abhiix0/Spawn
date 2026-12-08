@@ -450,7 +450,7 @@ Scores the current directory (or a given path) for project health. All checks ar
 - **Options:** `--fix`, `--dry-run`, `--yes` / `-y`, `--license TEXT`; all off/unset by default, and the last three only apply with `--fix`.
 - **Success:** prints the health report (score out of 135, rating, recommendations). Exits code 0 when the project health rating is Fair, Good, or Excellent (≥ 50%).
 - **Failure:** a path that does not exist or is not a directory prints `❌ message`, exit code 1. A project whose health rating is 'Needs Attention' (< 50%) exits code 1 (providing an automated gate for CI workflows). Declining the `--fix` confirmation exits 130.
-- **Filesystem:** plain `spawn doctor` is read-only. `spawn doctor --fix` only creates missing files and config; it never overwrites and never installs packages. `--fix --dry-run` writes nothing.
+- **Filesystem:** plain `spawn doctor` is read-only. `spawn doctor --fix` creates missing files and can append missing Python tool sections to a valid `pyproject.toml`. `--fix --dry-run` writes nothing.
 
 ```bash
 spawn doctor
@@ -481,15 +481,17 @@ spawn doctor --fix --license mit
 | Flag | Default | Description |
 |---|---|---|
 | `path` | `.` | Path to the project directory to check |
-| `--fix` | false | Create missing files and config. Never overwrites, never installs packages |
+| `--fix` | false | Create missing files and append missing tool configuration when safe |
 | `--dry-run` | false | With `--fix`: show what would change without writing |
 | `--yes` / `-y` | false | With `--fix`: skip the confirmation prompt |
 | `--license` | — | With `--fix`: also add a LICENSE (`mit`) |
 
 **Guarantees**
 
-- **Never overwrites**: If a file or configuration already exists, `doctor --fix` never touches or replaces it. Only missing items are created.
-- **Never installs packages**: `doctor --fix` will write standard configuration (such as `ruff.toml`, `[tool.mypy]`, or `.pre-commit-config.yaml`), but will never run package managers or install dependencies into your environment. Instead, it prints helpful `uv add --dev ...` commands so you remain in control.
+- Automatic Python fixes require a readable, valid `pyproject.toml` with a named `[project]` table. This includes mixed-language repositories with that metadata. Python test scaffolding, CI, Ruff hooks, agent setup instructions, and the Python `.gitignore` are left for manual setup in other repositories. README, changelog, Git initialization, and an explicitly requested license remain available.
+- Doctor preserves existing tool settings, comments, and line endings. New content follows the last newline convention in the file, defaulting to LF. If adding a section requires editing an inline table or other existing configuration, Doctor lists it under manual actions.
+- For TOML updates, Doctor stages and validates the append before replacing the file. It rejects linked or unsupported manifest targets and checks for concurrent changes before replacement. Filesystem replacement cannot exclude every change made by an external writer in the final interval before the replacement.
+- Doctor prints commands such as `uv add --dev ...` after applying relevant fixes. You run those commands separately to install packages.
 
 **All checks**
 

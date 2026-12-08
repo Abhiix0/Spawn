@@ -11,11 +11,13 @@ Covers:
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 
 import pytest
 
 from spawn.core.exceptions import FilesystemError
+from spawn.generators.project_files import add_ruff_config
 from spawn.utils.doctor_fix import _safe_write_path
 
 
@@ -51,6 +53,54 @@ def test_safe_write_path_nested_normal(tmp_path):
     """A nested path with no symlinks is accepted."""
     result = _safe_write_path(tmp_path, ".github/workflows/ci.yml")
     assert result.is_relative_to(tmp_path.resolve())
+
+
+@pytest.mark.parametrize("inside", [False, True])
+def test_config_fix_refuses_symlinks(tmp_path, inside):
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = (root if inside else tmp_path) / "real.toml"
+    original = b"[project]\nname = 'demo'\n"
+    target.write_bytes(original)
+    link = root / "pyproject.toml"
+    _make_symlink(link, target)
+
+    with pytest.raises(FilesystemError, match="regular file"):
+        add_ruff_config(root)
+    assert target.read_bytes() == original
+    assert link.is_symlink()
+
+
+def test_config_fix_refuses_hard_links(tmp_path):
+    target = tmp_path / "other.toml"
+    original = b"[project]\nname = 'demo'\n"
+    target.write_bytes(original)
+    os.link(target, tmp_path / "pyproject.toml")
+
+    with pytest.raises(FilesystemError, match="hard links"):
+        add_ruff_config(tmp_path)
+    assert target.read_bytes() == original
+    assert os.path.samefile(target, tmp_path / "pyproject.toml")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows junction test")
+def test_config_fix_refuses_junction_at_manifest_path(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = tmp_path / "outside"
+    target.mkdir()
+    manifest = root / "pyproject.toml"
+    created = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(manifest), str(target)],
+        capture_output=True,
+    )
+    if created.returncode:
+        pytest.skip("Windows runner could not create a junction")
+
+    with pytest.raises(FilesystemError, match="reparse points"):
+        add_ruff_config(root)
+    assert manifest.is_junction()
+    assert list(target.iterdir()) == []
 
 
 # ---------------------------------------------------------------------------
