@@ -213,7 +213,10 @@ def test_automation_install_packages_called_with_requests(tmp_path, monkeypatch)
     monkeypatch.chdir(tmp_path)
     with _mock_uv_and_install() as (mock_install, _):
         ProjectGenerator().generate(_cfg())
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "requests" in args
     assert "python-dotenv" in args
 

@@ -203,7 +203,10 @@ def test_agent_pydantic_ai_install_packages_called(tmp_path, monkeypatch):
         patch.object(AgentTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg())
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "pydantic-ai" in args
     assert "openai-agents" not in args
 
@@ -216,7 +219,10 @@ def test_agent_openai_agents_install_packages_called(tmp_path, monkeypatch):
         patch.object(AgentTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg(framework="openai-agents", provider="openai"))
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "openai-agents" in args
     assert "pydantic-ai" not in args
 

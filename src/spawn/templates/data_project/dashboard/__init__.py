@@ -53,9 +53,7 @@ class DashboardTemplate(BaseTemplate):
         return list(DEPENDENCIES)
 
     def get_dev_dependencies(self) -> list[str]:
-        dev: list[str] = []
-        if "pytest" in self.extras:
-            dev.append("pytest")
+        dev = ["pytest"]
         dev.extend(dev_dependency_extras(self.extras))
         return dev
 

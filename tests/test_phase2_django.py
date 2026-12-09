@@ -108,6 +108,7 @@ def test_django_pytest_ini_options_sets_settings_module(tmp_path):
     t.post_install(tmp_path)
     content = pyproject.read_text(encoding="utf-8")
     assert "DJANGO_SETTINGS_MODULE" in content
+    assert 'python_files = ["tests.py", "test_*.py", "*_test.py"]' in content
     assert "config.settings" in content
 
 

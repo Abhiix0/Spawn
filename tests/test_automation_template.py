@@ -53,7 +53,7 @@ def test_automation_no_extras_excludes_optional_deps():
     deps = t.get_dependencies()
     assert "pytest" not in deps
     assert not any(d.startswith("ruff") for d in deps)
-    assert t.get_dev_dependencies() == []
+    assert t.get_dev_dependencies() == ["pytest"]
 
 
 def test_automation_readme_contains_project_name():

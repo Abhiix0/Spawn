@@ -2,6 +2,8 @@ import re
 
 from spawn.core.exceptions import InvalidInputError
 
+MAX_PROJECT_NAME_LENGTH = 128
+
 _WINDOWS_RESERVED = {
     "CON",
     "PRN",
@@ -13,6 +15,10 @@ _WINDOWS_RESERVED = {
 
 
 def validate_project_name(name: str) -> None:
+    if len(name) > MAX_PROJECT_NAME_LENGTH:
+        raise InvalidInputError(
+            f"Project name must be at most {MAX_PROJECT_NAME_LENGTH} characters. Choose a shorter name."
+        )
     # Reject names that look like CLI options (start with one or more hyphens
     # followed by at least one character).  Examples: -lead, -rf, --help.
     # Such names would be misinterpreted by subprocess calls and confuse users.
@@ -35,7 +41,7 @@ def validate_project_name(name: str) -> None:
             "Project name must contain at least one letter or number."
         )
 
-    if not re.match(r"^[a-zA-Z0-9_-]+$", name):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
         raise InvalidInputError(
             "Project name can only contain letters, numbers, hyphens (-), and underscores (_)."
         )

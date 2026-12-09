@@ -148,16 +148,16 @@ spawn create --config spawn.json
 
 | Flag | Default | Description |
 |---|---|---|
-| `--name` | — | Project name. Setting this enables non-interactive mode. |
+| `--name` | — | Project name, up to 128 ASCII letters, digits, hyphens, or underscores. Setting this enables non-interactive mode. |
 | `--template` | — | Template slug (see table below). Required with `--name`. |
 | `--framework` | first available | Framework for templates that support it |
 | `--provider` | first available | AI provider for chatbot/agent templates |
 | `--cli-type` | `utility` | `utility` or `interactive` (CLI Application only) |
-| `--data-type` | `Data Analysis` | Sub-type for Data Project |
+| `--data-type` | `data-analysis` | `data-analysis`, `dashboard`, `etl-pipeline`, or `machine-learning`. Display labels are accepted as aliases. |
 | `--extras` | none | Comma-separated extras, e.g. `ruff,pytest` |
 | `--license` | `mit` | Project license (`mit` or `none`) |
 | `--git` / `--no-git` | `--git` | Initialize a Git repository |
-| `--uv` / `--no-uv` | `--uv` | Initialize uv and install dependencies. With `--no-uv`, extras that need `pyproject.toml` are skipped (one yellow "Skipped without uv" line lists them); file-only extras such as `pre-commit` are still written |
+| `--uv` / `--no-uv` | `--uv` | Initialize uv and install dependencies. `--no-uv` writes `pyproject.toml` and pip setup instructions without creating an environment or installing packages. |
 | `--claude-md` / `--no-claude-md` | `--no-claude-md` | Also write `CLAUDE.md` alongside `AGENTS.md` |
 | `--config` | — | Path to a JSON config file. Takes precedence over other flags; an explicit `--no-git`/`--no-uv` is ignored with a yellow warning |
 | `--yes` / `-y` | false | Skip the GitHub publish prompt |
@@ -173,10 +173,23 @@ spawn create --config spawn.json
 | `chatbot` | AI Chatbot | pydantic-ai, openai-sdk, litellm | openai, anthropic, gemini, openrouter, ollama, groq | — | — | ruff, pytest, rich, github-actions, pre-commit, mypy |
 | `agent` | AI Agent | pydantic-ai, openai-agents | openai, anthropic, gemini, openrouter, ollama, groq | — | — | ruff, pytest, github-actions, pre-commit, mypy |
 | `rag` | RAG System | — | — | — | — | ruff, pytest, github-actions, pre-commit, mypy |
-| `data` | Data Project | — | — | — | Data Analysis, Dashboard, ETL Pipeline, Machine Learning | ruff, pytest, github-actions, pre-commit, mypy |
+| `data` | Data Project | — | — | — | data-analysis, dashboard, etl-pipeline, machine-learning | ruff, pytest, github-actions, pre-commit, mypy |
 | `mcp` | MCP Server | — | — | — | — | ruff, pytest, github-actions, pre-commit, mypy |
 
 > Provider options are filtered per framework: `openai-sdk` supports `openai`, `gemini`, `openrouter`, and `groq` (`anthropic` and `ollama` are excluded). `openai-agents` supports `openai` and `openrouter`.
+
+Pass framework, provider, CLI type, and data type only to templates that list those options. JSON fields follow the same rules. The data display labels `Data Analysis`, `Dashboard`, `ETL Pipeline`, and `Machine Learning` remain accepted in both forms.
+
+The 128-character project-name limit leaves room for paths beneath the generated directory. Filesystem and tool limits also depend on the parent path and host configuration. If the destination path is too long, run `spawn create` from a shallower directory. Invalid names exit with code 1, and filesystem failures exit with code 3.
+
+Blueprints generated with `--no-uv` run from the checkout. After activating the virtual environment described in the generated README, use pip 25.1 or newer and install the dependency groups:
+
+```bash
+python -m pip install "pip>=25.1"
+python -m pip install --group runtime --group dev
+```
+
+Use `--group runtime` alone for application dependencies. The `dev` group includes the default test tools and any selected development tools. Blueprints that use pytest for their starter tests include it in development dependencies by default. Django uses `python manage.py test` by default and adds `pytest` and `pytest-django` when selected. The `pytest` extra still enables template-specific configuration and selected CI integration.
 
 > Custom Structure is interactive-only. It is not available via `--template`.
 

@@ -78,7 +78,7 @@ Existing repositories present a different challenge: understanding the structure
 |---|---|
 | **Intent-based templates** | Backend API (FastAPI / Flask / Django), CLI Application (Typer / Click / Argparse), Automation Tool, AI Chatbot, AI Agent, RAG System, Data Project (Analysis / Dashboard / ETL / Machine Learning), MCP Server |
 | **Bring your own structure** | Paste any folder layout — Tree, Markdown list, or Indented — and Spawn builds exactly that, no blueprint required |
-| **Extras system** | Opt-in ruff, pytest, Docker, GitHub Actions — installed and wired automatically |
+| **Extras system** | Optional Ruff, pytest configuration, Docker, and GitHub Actions support |
 | **Dependency installation** | `uv add` runs automatically with the right packages for your choices |
 | **Git + uv** | Optionally runs `git init`, `uv init`, and `uv venv` |
 | **Non-interactive mode** | Scaffold with `--name`/`--template`/etc. flags or a `--config` JSON file — zero prompts, safe for scripts and agents |

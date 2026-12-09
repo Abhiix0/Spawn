@@ -96,7 +96,7 @@ src/spawn/
 4. `generators/pipeline.py::generate_project(config)` dispatches on `config.template`:
    `ProjectGenerator.generate()` for registry templates, `CustomStructureGenerator.generate()` for `"custom"`
 5. Both generators call `generators/destination.py`: `resolve_destination` (single-directory name check), `assert_available` (fails with `FilesystemError` if the path exists in any form, including symlinks) and, for custom structures, `safe_join` (rejects traversal and absolute paths)
-6. `ProjectGenerator` resolves the template via `instantiate_template(config)`, creates directories, writes starter files, README and `.gitignore`, runs `initialize_git()`, `initialize_uv()`, `install_packages()` and `post_install()` (the uv steps are skipped with `--no-uv`; file-only extras are still written and the rest are reported in one "Skipped without uv" warning), then `generators/metadata.py::write_project_meta`
+6. `ProjectGenerator` resolves the template via `instantiate_template(config)`, writes the starter files, and optionally initializes Git. It either installs the template's runtime and development dependencies with uv or writes the same declarations into pip-installable dependency groups for `--no-uv`. Both modes write template configuration and `generators/metadata.py::write_project_meta` records the selected mode.
 7. `show_success()` renders the success panel
 8. If Git was enabled and not in non-interactive/`--yes` mode, optionally `GitHubPublisher.publish()` stages, commits, and pushes
 

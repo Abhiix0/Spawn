@@ -41,7 +41,7 @@
           },
           {
             "choices": null,
-            "condition": "Applies to the data template.",
+            "condition": "Applies to the data template. Accepts the listed slugs and their display labels.",
             "default": null,
             "flags": [
               "--data-type"
@@ -155,7 +155,7 @@
           },
           {
             "choices": null,
-            "condition": null,
+            "condition": "With --no-uv, write a static dependency manifest without installing packages.",
             "default": true,
             "flags": [
               "--uv",
@@ -771,10 +771,10 @@
       {
         "cliTypes": [],
         "dataTypes": [
-          "Data Analysis",
-          "Dashboard",
-          "ETL Pipeline",
-          "Machine Learning"
+          "data-analysis",
+          "dashboard",
+          "etl-pipeline",
+          "machine-learning"
         ],
         "extras": [
           "ruff",

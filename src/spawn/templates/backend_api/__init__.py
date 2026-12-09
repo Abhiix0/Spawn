@@ -191,12 +191,11 @@ class BackendAPITemplate(BaseTemplate):
         return list(FASTAPI_DEPS)
 
     def get_dev_dependencies(self) -> list[str]:
-        dev: list[str] = []
-        if "pytest" in self.extras:
-            dev.append("pytest")
-            if self.framework == "django":
-                dev.append("pytest-django")
-            else:
+        if self.framework == "django":
+            dev = ["pytest", "pytest-django"] if "pytest" in self.extras else []
+        else:
+            dev = ["pytest"]
+            if self.framework != "flask" or "pytest" in self.extras:
                 dev.append("httpx")
         dev.extend(dev_dependency_extras(self.extras))
         return dev
@@ -211,6 +210,7 @@ class BackendAPITemplate(BaseTemplate):
                 additions += (
                     "\n[tool.pytest.ini_options]\n"
                     'DJANGO_SETTINGS_MODULE = "config.settings"\n'
+                    'python_files = ["tests.py", "test_*.py", "*_test.py"]\n'
                 )
             else:
                 additions += (

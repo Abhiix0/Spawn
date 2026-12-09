@@ -46,7 +46,7 @@ class MCPServerTemplate(BaseTemplate):
         )
 
     def get_readme_content(self, context: dict) -> str | None:
-        return make_readme().format_map(context)
+        return make_readme(use_uv=context.get("use_uv", True)).format_map(context)
 
     def get_agents_md_content(self, context: dict) -> str | None:
         return make_agents_md().format_map(context)
@@ -55,9 +55,7 @@ class MCPServerTemplate(BaseTemplate):
         return ["mcp"]
 
     def get_dev_dependencies(self) -> list[str]:
-        dev: list[str] = []
-        if "pytest" in self.extras:
-            dev.append("pytest")
+        dev = ["pytest"]
         dev.extend(dev_dependency_extras(self.extras))
         return dev
 

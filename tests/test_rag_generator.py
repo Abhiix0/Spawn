@@ -191,7 +191,10 @@ def test_rag_install_packages_called_with_correct_deps(tmp_path, monkeypatch):
         patch.object(RAGTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg())
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "llama-index-core" in args
     assert "chromadb" in args
     assert "llama-index-embeddings-openai" in args

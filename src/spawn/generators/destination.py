@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
@@ -11,6 +12,33 @@ from pathlib import Path
 from spawn.core.exceptions import FilesystemError, InvalidInputError
 
 _DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+def creation_error(error: OSError) -> FilesystemError:
+    winerror = getattr(error, "winerror", None)
+    if error.errno == errno.ENAMETOOLONG or winerror in {123, 206}:
+        return FilesystemError(
+            "The project path is too long or unsupported. Use a shorter name or a shallower parent directory."
+        )
+    if isinstance(error, FileExistsError):
+        return FilesystemError(
+            "The project path already exists. Choose a different name."
+        )
+    if isinstance(error, PermissionError):
+        return FilesystemError(
+            "Permission denied while creating the project. Choose a writable location."
+        )
+    if error.errno == errno.ENOSPC:
+        return FilesystemError(
+            "No space left on device. Free disk space or choose another location."
+        )
+    if isinstance(error, (FileNotFoundError, NotADirectoryError)):
+        return FilesystemError(
+            "A required project directory is missing or unavailable. Check the parent directory and try again."
+        )
+    return FilesystemError(
+        f"Could not create the project ({error.strerror or 'filesystem error'}). Check the destination and try again."
+    )
 
 
 def resolve_destination(name: str, destination: Path | None = None) -> Path:

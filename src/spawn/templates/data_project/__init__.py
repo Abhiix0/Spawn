@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from spawn.core.exceptions import InvalidInputError
 from spawn.templates.base import BaseTemplate
 from spawn.templates.data_project.analysis import DataAnalysisTemplate
 from spawn.templates.data_project.dashboard import DashboardTemplate
@@ -12,6 +13,21 @@ _SUBTEMPLATE_MAP = {
     "ETL Pipeline": ETLPipelineTemplate,
     "Machine Learning": MLProjectTemplate,
 }
+
+DATA_TYPE_LABELS = {
+    label.lower().replace(" ", "-"): label for label in _SUBTEMPLATE_MAP
+}
+
+
+def normalize_data_type(value: str) -> str:
+    slug = value.strip().lower().replace(" ", "-")
+    if slug not in DATA_TYPE_LABELS:
+        valid = ", ".join(DATA_TYPE_LABELS)
+        raise InvalidInputError(
+            f"Invalid data_type: '{value}'. Valid options for 'data': {valid}"
+        )
+    return slug
+
 
 _GITIGNORE_RULES: dict[str, str] = {
     "Data Analysis": (
@@ -89,30 +105,12 @@ class DataProjectTemplate(BaseTemplate):
 
     def __new__(
         cls,
-        data_type: str = "Data Analysis",
+        data_type: str | None = None,
         extras: list[str] | None = None,
     ) -> BaseTemplate:  # type: ignore[misc]
-        klass = _SUBTEMPLATE_MAP.get(data_type)
-        if klass is not None:
-            return klass(extras=extras)
-        instance = super().__new__(cls)
-        return instance
-
-    def __init__(
-        self,
-        data_type: str = "Data Analysis",
-        extras: list[str] | None = None,
-    ) -> None:
-        if isinstance(self, tuple(_SUBTEMPLATE_MAP.values())):
-            return
-        self.data_type = data_type
-        self.extras = extras or []
-        super().__init__(
-            name="Data Project",
-            folders=[],
-            starter_files=[],
-            next_steps=["cd {project_name}"],
+        slug = (
+            normalize_data_type(data_type)
+            if data_type is not None
+            else next(iter(DATA_TYPE_LABELS))
         )
-
-    def get_dependencies(self) -> list[str]:
-        return []
+        return _SUBTEMPLATE_MAP[DATA_TYPE_LABELS[slug]](extras=extras)

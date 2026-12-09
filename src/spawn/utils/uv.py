@@ -8,7 +8,7 @@ from spawn.utils.redact import redact_url
 def initialize_uv(project_path: Path) -> None:
     try:
         subprocess.run(
-            ["uv", "init", "--bare"],
+            ["uv", "init", "--bare", "--no-workspace"],
             cwd=project_path,
             check=True,
             capture_output=True,

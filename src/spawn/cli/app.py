@@ -12,7 +12,7 @@ from spawn.cli.noninteractive import build_config_from_args, build_config_from_f
 from spawn.cli.prompts import get_project_config
 from spawn.cli.errors import UNEXPECTED_EXIT_CODE, fail, report_unexpected
 from spawn.core.exceptions import InvalidInputError, SpawnError
-from spawn.core.registry import instantiate_template
+from spawn.core.registry import TEMPLATES, instantiate_template
 from spawn.generators.pipeline import generate_project
 from spawn.github.exceptions import GitHubPublishError
 from spawn.github.publisher import GitHubPublisher
@@ -70,7 +70,14 @@ def _display_info(config) -> tuple[str, list[str]] | None:
     template_obj = instantiate_template(config)
     if template_obj is None:
         return None
-    return template_obj.name, template_obj.next_steps
+    steps = template_obj.next_steps
+    if not config.use_uv:
+        steps = [
+            *steps[:1],
+            "Set up the Python environment as described in README.md",
+            *steps[1:],
+        ]
+    return template_obj.name, steps
 
 
 @app.command()
@@ -94,7 +101,9 @@ def create(
         None, "--cli-type", help="CLI type for the cli template: utility or interactive"
     ),
     data_type: str = typer.Option(
-        None, "--data-type", help="Project type for the data template"
+        None,
+        "--data-type",
+        help=f"Data template variant ({', '.join(TEMPLATES['data'].available_data_types)}). Display labels are also accepted.",
     ),
     extras: str = typer.Option(
         None, "--extras", help="Comma-separated list of extras, e.g. ruff,pytest"
@@ -105,7 +114,7 @@ def create(
     uv: bool = typer.Option(
         True,
         "--uv/--no-uv",
-        help="Initialize a uv environment and install dependencies",
+        help="Use uv to install dependencies, or write a pip-installable manifest without installing packages",
     ),
     claude_md: bool = typer.Option(
         False,
@@ -178,7 +187,24 @@ def create(
                         )
         else:
             try:
-                config = get_project_config()
+                if any(
+                    value is not None
+                    for value in (
+                        framework,
+                        provider,
+                        cli_type,
+                        data_type,
+                        extras,
+                    )
+                ):
+                    raise InvalidInputError(
+                        "Use --name with --template, or set template options in a JSON --config file."
+                    )
+                config = (
+                    get_project_config(use_uv=uv)
+                    if _given_on_command_line(ctx, "uv")
+                    else get_project_config()
+                )
             except SpawnError as e:
                 fail(e)
 

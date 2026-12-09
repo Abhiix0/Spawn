@@ -35,7 +35,8 @@ CONDITIONS = {
         "--framework": "Choices and the resolved default depend on the template.",
         "--provider": "Choices and the resolved default depend on the template and framework.",
         "--cli-type": "Applies to the cli template.",
-        "--data-type": "Applies to the data template.",
+        "--data-type": "Applies to the data template. Accepts the listed slugs and their display labels.",
+        "--uv": "With --no-uv, write a static dependency manifest without installing packages.",
         "--extras": "Comma-separated choices depend on the template.",
     },
     "doctor": {

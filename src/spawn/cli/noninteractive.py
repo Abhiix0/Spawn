@@ -135,6 +135,11 @@ def build_config_from_file(
     if not template:
         raise ConfigError("Config file must include a 'template' field.")
 
+    for field in ("name", "template", "framework", "provider", "cli_type", "data_type"):
+        value = data.get(field)
+        if value is not None and not isinstance(value, str):
+            raise ConfigError(f"'{field}' in config file must be a string.")
+
     framework: str | None = data.get("framework", None)
     provider: str | None = data.get("provider", None)
     cli_type: str | None = data.get("cli_type", None)

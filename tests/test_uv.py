@@ -1,10 +1,20 @@
 import subprocess
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 
 from spawn.core.exceptions import SpawnError
 from spawn.utils.uv import initialize_uv, install_packages
+
+
+@patch("subprocess.run")
+def test_initialize_uv_creates_a_standalone_project(mock_run, tmp_path):
+    initialize_uv(tmp_path)
+    kwargs = {"cwd": tmp_path, "check": True, "capture_output": True, "text": True}
+    assert mock_run.call_args_list == [
+        call(["uv", "init", "--bare", "--no-workspace"], **kwargs),
+        call(["uv", "venv"], **kwargs),
+    ]
 
 
 def _make_called_process_error(stderr: str) -> subprocess.CalledProcessError:
