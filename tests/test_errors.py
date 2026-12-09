@@ -1,5 +1,6 @@
 """Error hierarchy, exit-code contract, and redaction."""
 
+import errno
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -127,11 +128,12 @@ def test_oserror_during_write_exits_3(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with patch(
         "spawn.generators.project_generator.write_project_meta",
-        side_effect=OSError("disk full"),
+        side_effect=OSError(errno.ENOSPC, "disk full", tmp_path / "demo"),
     ):
         r = _create("--name", "demo", "--template", "cli", "--no-git", "--no-uv")
     assert r.exit_code == 3
-    assert "disk full" in r.output
+    assert "No space left on device" in r.output
+    assert str(tmp_path) not in r.output
     _no_traceback(r)
     assert not (tmp_path / "demo").exists()
 

@@ -1,11 +1,16 @@
+import hashlib
 import json
 import re
+import runpy
 import subprocess
 import sys
 import tomllib
 from importlib.metadata import distribution
 from pathlib import Path
+from types import SimpleNamespace
+from zipfile import ZipFile
 
+import pytest
 from typer.testing import CliRunner
 
 from spawn.cli.app import app
@@ -20,6 +25,81 @@ def source_contract():
         [sys.executable, str(ROOT / "tools/export_web_contract.py"), "--source-only"],
         cwd=ROOT,
     )
+
+
+@pytest.mark.parametrize("tamper", [False, True])
+def test_tagged_wheel_checks_force_included_catalog_against_tag(
+    tmp_path, monkeypatch, tamper
+):
+    verify = runpy.run_path(str(ROOT / "tools/export_web_contract.py"))[
+        "wheel_provenance"
+    ]
+    version = "1.3.0"
+    commit = "a" * 40
+    catalog = "spawn/diagnostics/report.md"
+    metadata = "spawnio-1.3.0.dist-info/METADATA"
+    project = {"name": "spawnio", "version": version, "requires-python": ">=3.12"}
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.hatch.build.targets.wheel.force-include]\n"
+        f'"docs/diagnostics-report.md" = "{catalog}"\n',
+        encoding="utf-8",
+    )
+    source = {
+        "src/spawn/__init__.py": b"package\n",
+        "docs/diagnostics-report.md": b"catalog\n",
+    }
+    files = {
+        "spawn/__init__.py": source["src/spawn/__init__.py"],
+        catalog: b"unexpected content\n"
+        if tamper
+        else source["docs/diagnostics-report.md"],
+        metadata: b"Metadata-Version: 2.4\n",
+    }
+    wheel = tmp_path / "spawnio-1.3.0-py3-none-any.whl"
+    with ZipFile(wheel, "w") as archive:
+        for name, contents in files.items():
+            archive.writestr(name, contents)
+            installed = tmp_path / "installed" / name
+            installed.parent.mkdir(parents=True, exist_ok=True)
+            installed.write_bytes(contents)
+
+    def git(root, operation, *args):
+        return {"rev-parse": commit, "status": "", "ls-files": "src/spawn/__init__.py"}[
+            operation
+        ]
+
+    def tagged_blob(command, *, cwd):
+        return source[command[-1].removeprefix(f"{commit}:")]
+
+    dist = SimpleNamespace(
+        version=version,
+        metadata={"Requires-Python": ">=3.12"},
+        locate_file=lambda path: tmp_path / "installed" / path,
+    )
+    monkeypatch.setitem(verify.__globals__, "git", git)
+    monkeypatch.setitem(
+        verify.__globals__, "subprocess", SimpleNamespace(check_output=tagged_blob)
+    )
+    monkeypatch.setitem(
+        verify.__globals__, "metadata", SimpleNamespace(distribution=lambda name: dist)
+    )
+    monkeypatch.setitem(
+        verify.__globals__,
+        "spawn",
+        SimpleNamespace(
+            __version__=version, __file__=dist.locate_file("spawn/__init__.py")
+        ),
+    )
+    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+
+    args = project, tmp_path, f"v{version}", commit, wheel, digest
+    if tamper:
+        with pytest.raises(
+            ValueError, match=r"bytes disagree: spawn/diagnostics/report\.md"
+        ):
+            verify(*args)
+    else:
+        assert verify(*args)["kind"] == "tagged-wheel"
 
 
 def test_source_contract_is_deterministic_and_matches_installed_metadata():
@@ -75,10 +155,12 @@ def test_command_and_option_ids_agree_with_cli_help_and_docs(monkeypatch):
     options = {option["id"]: option for option in commands["diagnose"]["options"]}
     assert options["--fail-on"]["choices"] == ["warning", "error"]
     assert options["--fail-on"]["default"] is None
-    assert "partial" in options["--fail-on"]["condition"].lower()
+    assert "exits 9 even without" in options["--fail-on"]["condition"]
+    assert "retains confirmed findings" in options["--fail-on"]["condition"]
     assert runner.invoke(app, ["diagnose", "--fail-on", "info"]).exit_code == 2
 
     options = {option["id"]: option for option in commands["doctor"]["options"]}
+    assert "preserve existing configuration" in options["--fix"]["condition"]
     for flag in ("--dry-run", "--yes", "--license"):
         assert options[flag]["condition"].startswith("Requires --fix.")
     assert runner.invoke(app, ["doctor", "--dry-run"]).exit_code == 1
@@ -99,6 +181,10 @@ def test_command_and_option_ids_agree_with_cli_help_and_docs(monkeypatch):
         10,
         130,
     ]
+    meanings = {row["code"]: row["meaning"] for row in contract["exitCodes"]}
+    assert "existing create destination" in meanings[3]
+    assert "Complete analysis" in meanings[8]
+    assert "even without --fail-on" in meanings[9]
 
 
 def test_documentation_mappings_resolve():

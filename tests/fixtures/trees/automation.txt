@@ -6,6 +6,7 @@ CHANGELOG.md
 LICENSE
 README.md
 logs/.gitkeep
+pyproject.toml
 src/__init__.py
 src/integrations/__init__.py
 src/main.py

@@ -44,7 +44,7 @@ Creates a new project directory, writes starter files, installs dependencies, an
 
 - **Arguments:** none. Options and defaults are in the flag table under *Non-interactive mode* (`--git`, `--uv`, `--no-claude-md`, `--license mit`).
 - **Success:** the project is created in `./<name>`, a success panel is shown, exit code 0. `--dry-run` validates and prints the resolved config, writes nothing, exit code 0.
-- **Failure:** `❌ message` is printed and the command exits non-zero (see [Exit codes](#exit-codes)). A partially written project directory is removed.
+- **Failure:** Invalid input exits 1. An existing destination or another filesystem failure exits 3. Generation attempts to clean up its own partial output and preserves existing destinations. See [Exit codes](#exit-codes).
 - **Filesystem:** writes only a new directory `./<name>`. It fails if that directory already exists (exit 3) and never modifies existing files.
 
 ### Interactive mode
@@ -148,16 +148,16 @@ spawn create --config spawn.json
 
 | Flag | Default | Description |
 |---|---|---|
-| `--name` | — | Project name. Setting this enables non-interactive mode. |
+| `--name` | — | Project name, up to 128 ASCII letters, digits, hyphens, or underscores. Setting this enables non-interactive mode. |
 | `--template` | — | Template slug (see table below). Required with `--name`. |
 | `--framework` | first available | Framework for templates that support it |
 | `--provider` | first available | AI provider for chatbot/agent templates |
 | `--cli-type` | `utility` | `utility` or `interactive` (CLI Application only) |
-| `--data-type` | `Data Analysis` | Sub-type for Data Project |
+| `--data-type` | `data-analysis` | `data-analysis`, `dashboard`, `etl-pipeline`, or `machine-learning`. Display labels are accepted as aliases. |
 | `--extras` | none | Comma-separated extras, e.g. `ruff,pytest` |
 | `--license` | `mit` | Project license (`mit` or `none`) |
 | `--git` / `--no-git` | `--git` | Initialize a Git repository |
-| `--uv` / `--no-uv` | `--uv` | Initialize uv and install dependencies. With `--no-uv`, extras that need `pyproject.toml` are skipped (one yellow "Skipped without uv" line lists them); file-only extras such as `pre-commit` are still written |
+| `--uv` / `--no-uv` | `--uv` | Initialize uv and install dependencies. `--no-uv` writes `pyproject.toml` and pip setup instructions without creating an environment or installing packages. |
 | `--claude-md` / `--no-claude-md` | `--no-claude-md` | Also write `CLAUDE.md` alongside `AGENTS.md` |
 | `--config` | — | Path to a JSON config file. Takes precedence over other flags; an explicit `--no-git`/`--no-uv` is ignored with a yellow warning |
 | `--yes` / `-y` | false | Skip the GitHub publish prompt |
@@ -173,10 +173,23 @@ spawn create --config spawn.json
 | `chatbot` | AI Chatbot | pydantic-ai, openai-sdk, litellm | openai, anthropic, gemini, openrouter, ollama, groq | — | — | ruff, pytest, rich, github-actions, pre-commit, mypy |
 | `agent` | AI Agent | pydantic-ai, openai-agents | openai, anthropic, gemini, openrouter, ollama, groq | — | — | ruff, pytest, github-actions, pre-commit, mypy |
 | `rag` | RAG System | — | — | — | — | ruff, pytest, github-actions, pre-commit, mypy |
-| `data` | Data Project | — | — | — | Data Analysis, Dashboard, ETL Pipeline, Machine Learning | ruff, pytest, github-actions, pre-commit, mypy |
+| `data` | Data Project | — | — | — | data-analysis, dashboard, etl-pipeline, machine-learning | ruff, pytest, github-actions, pre-commit, mypy |
 | `mcp` | MCP Server | — | — | — | — | ruff, pytest, github-actions, pre-commit, mypy |
 
 > Provider options are filtered per framework: `openai-sdk` supports `openai`, `gemini`, `openrouter`, and `groq` (`anthropic` and `ollama` are excluded). `openai-agents` supports `openai` and `openrouter`.
+
+Pass framework, provider, CLI type, and data type only to templates that list those options. JSON fields follow the same rules. The data display labels `Data Analysis`, `Dashboard`, `ETL Pipeline`, and `Machine Learning` remain accepted in both forms.
+
+The 128-character project-name limit leaves room for paths beneath the generated directory. Filesystem and tool limits also depend on the parent path and host configuration. If the destination path is too long, run `spawn create` from a shallower directory. Invalid names exit with code 1, and filesystem failures exit with code 3.
+
+Blueprints generated with `--no-uv` run from the checkout. After activating the virtual environment described in the generated README, use pip 25.1 or newer and install the dependency groups:
+
+```bash
+python -m pip install "pip>=25.1"
+python -m pip install --group runtime --group dev
+```
+
+Use `--group runtime` alone for application dependencies. The `dev` group includes the default test tools and any selected development tools. Blueprints that use pytest for their starter tests include it in development dependencies by default. Django uses `python manage.py test` by default and adds `pytest` and `pytest-django` when selected. The `pytest` extra still enables template-specific configuration and selected CI integration.
 
 > Custom Structure is interactive-only. It is not available via `--template`.
 
@@ -436,7 +449,7 @@ In non-interactive mode or when `--yes` / `-y` is passed, the publish prompt is 
 
 ### Error cases
 
-All errors print `❌ message` in red and exit with the code for their error class; any partial directory is deleted on failure. See [Exit codes](#exit-codes) for the full table (for example: invalid input 1, usage error 2, existing destination 3, missing `git`/`uv` 4, generation error 5, Ctrl+C 130).
+Create errors use the exit code for their failure category. Generation attempts to clean up only the directory created during the run. See [Exit codes](#exit-codes) for invalid input (1), usage errors (2), destination conflicts and filesystem errors (3), toolchain errors (4), generation errors (5), and cancellation (130).
 
 ---
 
@@ -450,7 +463,7 @@ Scores the current directory (or a given path) for project health. All checks ar
 - **Options:** `--fix`, `--dry-run`, `--yes` / `-y`, `--license TEXT`; all off/unset by default, and the last three only apply with `--fix`.
 - **Success:** prints the health report (score out of 135, rating, recommendations). Exits code 0 when the project health rating is Fair, Good, or Excellent (≥ 50%).
 - **Failure:** a path that does not exist or is not a directory prints `❌ message`, exit code 1. A project whose health rating is 'Needs Attention' (< 50%) exits code 1 (providing an automated gate for CI workflows). Declining the `--fix` confirmation exits 130.
-- **Filesystem:** plain `spawn doctor` is read-only. `spawn doctor --fix` only creates missing files and config; it never overwrites and never installs packages. `--fix --dry-run` writes nothing.
+- **Filesystem:** plain `spawn doctor` is read-only. `spawn doctor --fix` creates missing files and can append missing Python tool sections to a valid `pyproject.toml`. `--fix --dry-run` writes nothing.
 
 ```bash
 spawn doctor
@@ -481,15 +494,17 @@ spawn doctor --fix --license mit
 | Flag | Default | Description |
 |---|---|---|
 | `path` | `.` | Path to the project directory to check |
-| `--fix` | false | Create missing files and config. Never overwrites, never installs packages |
+| `--fix` | false | Create missing files and append missing tool configuration when safe |
 | `--dry-run` | false | With `--fix`: show what would change without writing |
 | `--yes` / `-y` | false | With `--fix`: skip the confirmation prompt |
 | `--license` | — | With `--fix`: also add a LICENSE (`mit`) |
 
 **Guarantees**
 
-- **Never overwrites**: If a file or configuration already exists, `doctor --fix` never touches or replaces it. Only missing items are created.
-- **Never installs packages**: `doctor --fix` will write standard configuration (such as `ruff.toml`, `[tool.mypy]`, or `.pre-commit-config.yaml`), but will never run package managers or install dependencies into your environment. Instead, it prints helpful `uv add --dev ...` commands so you remain in control.
+- Automatic Python fixes require a readable, valid `pyproject.toml` with a named `[project]` table. This includes mixed-language repositories with that metadata. Python test scaffolding, CI, Ruff hooks, agent setup instructions, and the Python `.gitignore` are left for manual setup in other repositories. README, changelog, Git initialization, and an explicitly requested license remain available.
+- Doctor preserves existing tool settings, comments, and line endings. New content follows the last newline convention in the file, defaulting to LF. If adding a section requires editing an inline table or other existing configuration, Doctor lists it under manual actions.
+- For TOML updates, Doctor stages and validates the append before replacing the file. It rejects linked or unsupported targets. If the staged file cannot preserve the original ownership or access permissions, including Windows discretionary ACLs and Linux POSIX ACLs, Doctor leaves the update for manual editing. It checks for concurrent changes before replacement. Filesystem replacement cannot exclude every change made by an external writer in the final interval before the replacement.
+- Doctor prints commands such as `uv add --dev ...` after applying relevant fixes. You run those commands separately to install packages.
 
 **All checks**
 
@@ -623,26 +638,35 @@ The default path is the current directory. Diagnose reports static Python
 configuration issues and the coverage of the checks it ran. Use `--verbose`
 for rule IDs and coverage reasons. Use `--no-color` for plain terminal text.
 The [rule catalog](diagnostics-report.md#python-checks) explains the evidence
-and supported configurations.
+and supported configurations. Installed wheels ship the same catalog at
+`spawn/diagnostics/report.md`. Run `python -m pip show -f spawnio` in the
+installation environment to locate it.
 
 Use `--json` for a single UTF-8 schema 1.0 object with a trailing newline.
 `--verbose` and `--no-color` leave JSON bytes unchanged. Complete analysis
 and partial analysis both emit a report. Fatal root or discovery errors leave
 stdout empty and print a generic message to stderr. Reports with zero findings
-can still be incomplete or have no applicable checks.
+can still be incomplete or have no applicable checks. `coverage: complete`
+can coexist with `status: partial` when a rule cannot reach a conclusion.
+`is_clean` requires a complete report, at least one passing rule, and zero findings.
+
+An explicitly supplied root symlink or Windows junction is resolved to the
+repository to analyze. Links encountered inside that repository are skipped,
+including links whose targets are inside the repository.
 
 By default, complete analysis exits 0 even with findings. The optional
 threshold exits 8 for complete analysis with a warning or error at
 `--fail-on warning`, or with an error at `--fail-on error`. Partial
-analysis always exits 9, including when it finds issues above the threshold.
+analysis always exits 9, even without `--fail-on`. Partial reports retain
+confirmed findings, including those at or above the requested threshold.
 
 ```bash
 status=0
 spawn diagnose . --json --fail-on warning > diagnostics.json || status=$?
 case "$status" in
-  0) echo "Analysis complete" ;;
+  0) echo "Analysis complete. Review report status and findings in diagnostics.json" ;;
   8) echo "Review findings in diagnostics.json" >&2 ;;
-  9) echo "Review incomplete coverage in diagnostics.json" >&2 ;;
+  9) echo "Review unresolved checks and any confirmed findings in diagnostics.json" >&2 ;;
   *) echo "Diagnose failed with exit $status" >&2 ;;
 esac
 exit "$status"
@@ -654,15 +678,15 @@ exit "$status"
 |---|---|
 | 0 | Success (including a valid `--dry-run`, and GitHub publishing skipped) |
 | 1 | Invalid input or config (bad name, option value, config file, unknown template; `spawn doctor` bad path/flags, or project score in 'Needs Attention' [< 50%]) |
-| 2 | CLI usage error (unknown option, reported by Click) |
+| 2 | CLI usage error (such as an unknown option or invalid option choice) |
 | 3 | Filesystem error (directory already exists, OS error while writing) |
 | 4 | Toolchain error (`git` or `uv` missing or failed) |
 | 5 | Generation / template error |
 | 6 | Publish error (GitHub publishing failed) |
 | 7 | Invalid or unreadable repository path, or failed discovery (inspect, onboard, diagnose) |
 | 8 | Diagnose completed with a finding at or above the requested threshold |
-| 9 | Diagnose produced a partial report |
-| 10 | Unexpected error (re-run with `SPAWN_DEBUG=1` for a traceback) |
+| 9 | Diagnose produced a partial report, even without `--fail-on` |
+| 10 | Unexpected error. Diagnose reports a generic error on stderr even with `SPAWN_DEBUG=1` |
 | 130 | Cancelled (Ctrl+C, EOF, or declining the final prompt) |
 
 Failures that happen after the project was created (for example a failed

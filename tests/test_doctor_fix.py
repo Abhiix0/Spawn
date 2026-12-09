@@ -1,5 +1,11 @@
+import os
+import tomllib
 from unittest.mock import patch
 
+import pytest
+from typer.testing import CliRunner
+
+from spawn.cli.app import app
 from spawn.core.exceptions import SpawnError
 from spawn.generators.project_files import (
     write_gitignore,
@@ -13,6 +19,114 @@ from spawn.utils.doctor_fix import (
     plan_fixes,
     tool_hints,
 )
+
+runner = CliRunner()
+
+
+@pytest.mark.parametrize(
+    ("files", "python_project"),
+    [
+        ({"pyproject.toml": '[project]\nname = "demo"\n'}, True),
+        ({"package.json": '{"name":"demo"}', "index.js": "export {};"}, False),
+        ({"package.json": "{}", "pyproject.toml": '[project]\nname = "demo"\n'}, True),
+        ({}, False),
+        ({"pyproject.toml": "[tool.custom]\nvalue = 1\n", "main.py": ""}, False),
+        ({"pyproject.toml": "[project\n", "main.py": ""}, False),
+        ({"pyproject.toml": '[project]\nname = "demo"\nversion = 1\n'}, False),
+        ({"pyproject.toml": '[project]\nname = "invalid name"\n'}, False),
+    ],
+    ids=[
+        "python",
+        "node",
+        "mixed",
+        "empty",
+        "ambiguous",
+        "malformed",
+        "invalid-version",
+        "invalid-name",
+    ],
+)
+def test_doctor_fix_python_applicability(tmp_path, files, python_project):
+    for name, content in files.items():
+        (tmp_path / name).write_bytes(content.encode())
+    (tmp_path / ".git").mkdir()
+    manifest = tmp_path / "pyproject.toml"
+    original = manifest.read_bytes() if manifest.exists() else None
+
+    result = runner.invoke(app, ["doctor", str(tmp_path), "--fix", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    for filename in (
+        "tests/__init__.py",
+        ".pre-commit-config.yaml",
+        "AGENTS.md",
+        ".github/workflows/ci.yml",
+    ):
+        assert (tmp_path / filename).exists() == python_project
+    assert (tmp_path / "README.md").is_file()
+    assert (tmp_path / "CHANGELOG.md").is_file()
+    if python_project:
+        assert set(tomllib.loads(manifest.read_bytes().decode())["tool"]) == {
+            "pytest",
+            "ruff",
+            "mypy",
+        }
+    elif original is not None:
+        assert manifest.read_bytes() == original
+    else:
+        assert not manifest.exists()
+
+
+@pytest.mark.parametrize("inline_parent", [False, True])
+def test_doctor_fix_preserves_config_and_dry_run(tmp_path, inline_parent):
+    (tmp_path / ".git").mkdir()
+    manifest = tmp_path / "pyproject.toml"
+    project = b'[project]\r\nname = "example"\nversion = "0.1.0"\r\n'
+    if inline_parent:
+        original = b"tool = {mypy = {strict = true}}\n" + project
+    else:
+        original = project + b"\n[tool]\nmypy = {strict = true}\n# [tool.ruff]\n"
+    manifest.write_bytes(original)
+    args = ["doctor", str(tmp_path), "--fix", "--yes"]
+
+    preview = runner.invoke(app, [*args, "--dry-run"])
+    assert preview.exit_code == 0, preview.output
+    assert {path.name for path in tmp_path.iterdir()} == {"pyproject.toml", ".git"}
+    assert manifest.read_bytes() == original
+
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    updated = manifest.read_bytes()
+    tools = tomllib.loads(updated.decode())["tool"]
+    assert tools["mypy"] == {"strict": True}
+    if inline_parent:
+        assert updated == original
+        assert "manually" in result.output
+        assert "uv add --dev pytest" not in result.output
+    else:
+        assert updated.startswith(original)
+        assert set(tools) == {"mypy", "ruff", "pytest"}
+    assert runner.invoke(app, args).exit_code == 0
+    assert manifest.read_bytes() == updated
+
+
+def test_doctor_fix_reports_failed_config_writes(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    manifest = tmp_path / "pyproject.toml"
+    original = b'[project]\nname = "demo"\n'
+    manifest.write_bytes(original)
+
+    def fail_sync(fd):
+        raise OSError("simulated flush error")
+
+    monkeypatch.setattr(os, "fsync", fail_sync)
+    result = runner.invoke(app, ["doctor", str(tmp_path), "--fix", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.count("simulated flush error") == 3
+    assert "uv add --dev pytest" not in result.output
+    assert manifest.read_bytes() == original
+    assert not (tmp_path / ".pyproject.toml.spawn-tmp").exists()
 
 
 def test_bare_project_plan_apply_and_recheck(tmp_path):
@@ -91,7 +205,7 @@ def test_no_pyproject_sends_config_fixers_to_manual(tmp_path):
     assert manual_dict["Ruff"] == "no pyproject.toml"
     assert manual_dict["Type Checking"] == "no pyproject.toml"
     assert manual_dict["GitHub Actions"] == "no pyproject.toml"
-    assert manual_dict["pyproject.toml"] == "run 'uv init'"
+    assert manual_dict["pyproject.toml"] == "for Python projects, run 'uv init'"
 
     action_checks = {a.check for a in actions}
     assert "Pytest" not in action_checks

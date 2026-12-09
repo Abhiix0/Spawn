@@ -8,11 +8,12 @@ from rich.markup import escape
 from rich.prompt import Confirm, Prompt
 
 from spawn import __version__
+from spawn.cli.errors import UNEXPECTED_EXIT_CODE, fail, report_unexpected
 from spawn.cli.noninteractive import build_config_from_args, build_config_from_file
 from spawn.cli.prompts import get_project_config
-from spawn.cli.errors import UNEXPECTED_EXIT_CODE, fail, report_unexpected
 from spawn.core.exceptions import InvalidInputError, SpawnError
-from spawn.core.registry import instantiate_template
+from spawn.core.models import ProjectConfig
+from spawn.core.registry import TEMPLATES, instantiate_template
 from spawn.generators.pipeline import generate_project
 from spawn.github.exceptions import GitHubPublishError
 from spawn.github.publisher import GitHubPublisher
@@ -64,13 +65,82 @@ def _given_on_command_line(ctx: typer.Context, param: str) -> bool:
     return getattr(source, "name", None) == "COMMANDLINE"
 
 
+def _select_create_config(
+    ctx: typer.Context,
+    *,
+    config_file: str | None,
+    name: str | None,
+    template: str | None,
+    framework: str | None,
+    provider: str | None,
+    cli_type: str | None,
+    data_type: str | None,
+    extras: str | None,
+    git: bool,
+    uv: bool,
+    claude_md: bool,
+    license_kind: str,
+) -> tuple[ProjectConfig, bool]:
+    if config_file is not None:
+        config = build_config_from_file(
+            Path(config_file), use_claude_md=claude_md, license_kind=license_kind
+        )
+        for param, value in (("git", git), ("uv", uv)):
+            if not value and _given_on_command_line(ctx, param):
+                console.print(
+                    f"[yellow]--no-{param} ignored: --config takes precedence[/yellow]"
+                )
+        return config, True
+
+    if name is not None:
+        if template is None:
+            raise InvalidInputError(
+                "--template is required when using --name without --config."
+            )
+        extras_list = [
+            item.strip() for item in (extras or "").split(",") if item.strip()
+        ]
+        config = build_config_from_args(
+            name=name,
+            template=template,
+            framework=framework,
+            provider=provider,
+            cli_type=cli_type,
+            data_type=data_type,
+            extras=extras_list,
+            use_git=git,
+            use_uv=uv,
+            use_claude_md=claude_md,
+            license=license_kind,
+        )
+        return config, True
+
+    if any(
+        value is not None
+        for value in (framework, provider, cli_type, data_type, extras)
+    ):
+        raise InvalidInputError(
+            "Use --name with --template, or set template options in a JSON --config file."
+        )
+    if _given_on_command_line(ctx, "uv"):
+        return get_project_config(use_uv=uv), False
+    return get_project_config(), False
+
+
 def _display_info(config) -> tuple[str, list[str]] | None:
     if config.template == "custom":
         return "Custom Structure", [f"cd {config.name}", "Start building your project"]
     template_obj = instantiate_template(config)
     if template_obj is None:
         return None
-    return template_obj.name, template_obj.next_steps
+    steps = template_obj.next_steps
+    if not config.use_uv:
+        steps = [
+            *steps[:1],
+            "Set up the Python environment as described in README.md",
+            *steps[1:],
+        ]
+    return template_obj.name, steps
 
 
 @app.command()
@@ -94,7 +164,9 @@ def create(
         None, "--cli-type", help="CLI type for the cli template: utility or interactive"
     ),
     data_type: str = typer.Option(
-        None, "--data-type", help="Project type for the data template"
+        None,
+        "--data-type",
+        help=f"Data template variant ({', '.join(TEMPLATES['data'].available_data_types)}). Display labels are also accepted.",
     ),
     extras: str = typer.Option(
         None, "--extras", help="Comma-separated list of extras, e.g. ruff,pytest"
@@ -105,7 +177,7 @@ def create(
     uv: bool = typer.Option(
         True,
         "--uv/--no-uv",
-        help="Initialize a uv environment and install dependencies",
+        help="Use uv to install dependencies, or write a pip-installable manifest without installing packages",
     ),
     claude_md: bool = typer.Option(
         False,
@@ -130,57 +202,24 @@ def create(
     ),
 ) -> None:
     try:
-        non_interactive = config_file is not None or name is not None
-
-        if non_interactive:
-            try:
-                if config_file is not None:
-                    config = build_config_from_file(
-                        Path(config_file),
-                        use_claude_md=claude_md,
-                        license_kind=license_kind,
-                    )
-                else:
-                    if template is None:
-                        raise InvalidInputError(
-                            "--template is required when using --name without --config."
-                        )
-                    extras_list = (
-                        [e.strip() for e in extras.split(",") if e.strip()]
-                        if extras
-                        else []
-                    )
-                    config = build_config_from_args(
-                        name=name,
-                        template=template,
-                        framework=framework,
-                        provider=provider,
-                        cli_type=cli_type,
-                        data_type=data_type,
-                        extras=extras_list,
-                        use_git=git,
-                        use_uv=uv,
-                        use_claude_md=claude_md,
-                        license=license_kind,
-                    )
-
-            except SpawnError as e:
-                fail(e)
-
-            if config_file is not None:
-                for param, value, flag in (
-                    ("git", git, "--no-git"),
-                    ("uv", uv, "--no-uv"),
-                ):
-                    if not value and _given_on_command_line(ctx, param):
-                        console.print(
-                            f"[yellow]{flag} ignored: --config takes precedence[/yellow]"
-                        )
-        else:
-            try:
-                config = get_project_config()
-            except SpawnError as e:
-                fail(e)
+        try:
+            config, non_interactive = _select_create_config(
+                ctx,
+                config_file=config_file,
+                name=name,
+                template=template,
+                framework=framework,
+                provider=provider,
+                cli_type=cli_type,
+                data_type=data_type,
+                extras=extras,
+                git=git,
+                uv=uv,
+                claude_md=claude_md,
+                license_kind=license_kind,
+            )
+        except SpawnError as e:
+            fail(e)
 
         if dry_run:
             console.print("[green]✓ Config valid[/green]")
@@ -505,7 +544,14 @@ DIAGNOSE_FINDINGS_EXIT_CODE = 8
 DIAGNOSE_PARTIAL_EXIT_CODE = 9
 
 
-@app.command(name="diagnose")
+@app.command(
+    name="diagnose",
+    epilog=(
+        "Exit 9 on partial analysis, even without --fail-on. "
+        "The installed rule catalog is spawn/diagnostics/report.md "
+        "(listed by python -m pip show -f spawnio)."
+    ),
+)
 def diagnose_command(
     path: str = typer.Argument(
         ".", metavar="PATH", help="Repository directory. Defaults to current directory."

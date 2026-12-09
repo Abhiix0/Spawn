@@ -41,7 +41,7 @@
           },
           {
             "choices": null,
-            "condition": "Applies to the data template.",
+            "condition": "Applies to the data template. Accepts the listed slugs and their display labels.",
             "default": null,
             "flags": [
               "--data-type"
@@ -155,7 +155,7 @@
           },
           {
             "choices": null,
-            "condition": null,
+            "condition": "With --no-uv, write a static dependency manifest without installing packages.",
             "default": true,
             "flags": [
               "--uv",
@@ -195,7 +195,7 @@
               "warning",
               "error"
             ],
-            "condition": "Applies to complete analysis. Partial analysis always exits 9.",
+            "condition": "Applies to complete analysis. Partial analysis exits 9 even without this option and retains confirmed findings.",
             "default": null,
             "flags": [
               "--fail-on"
@@ -274,7 +274,7 @@
           },
           {
             "choices": null,
-            "condition": null,
+            "condition": "Python-specific fixes require a named Python project. TOML edits preserve existing configuration or are left for manual action.",
             "default": false,
             "flags": [
               "--fix"
@@ -547,7 +547,7 @@
       },
       "release-notes": {
         "anchor": null,
-        "path": "docs/release-notes/v1.3.0.md"
+        "path": "docs/release-notes/v1.3.1.md"
       },
       "safe-discovery": {
         "anchor": null,
@@ -581,7 +581,7 @@
       },
       {
         "code": 3,
-        "meaning": "Filesystem error."
+        "meaning": "Filesystem error, including an existing create destination."
       },
       {
         "code": 4,
@@ -601,11 +601,11 @@
       },
       {
         "code": 8,
-        "meaning": "Complete analysis met the requested threshold."
+        "meaning": "Complete analysis has a finding at or above the requested threshold."
       },
       {
         "code": 9,
-        "meaning": "Partial analysis, regardless of threshold."
+        "meaning": "Partial analysis, even without --fail-on. Confirmed findings remain in the report."
       },
       {
         "code": 10,
@@ -619,7 +619,7 @@
     "package": {
       "name": "spawnio",
       "requiresPython": ">=3.12",
-      "version": "1.3.0"
+      "version": "1.3.1"
     },
     "releaseReferences": {
       "pypiProject": "https://pypi.org/project/spawnio/",
@@ -771,10 +771,10 @@
       {
         "cliTypes": [],
         "dataTypes": [
-          "Data Analysis",
-          "Dashboard",
-          "ETL Pipeline",
-          "Machine Learning"
+          "data-analysis",
+          "dashboard",
+          "etl-pipeline",
+          "machine-learning"
         ],
         "extras": [
           "ruff",

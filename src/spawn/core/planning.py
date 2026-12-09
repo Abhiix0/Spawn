@@ -16,6 +16,7 @@ from spawn.generators.destination import assert_available
 from spawn.generators.project_files import SUPPORTED_LICENSES
 from spawn.templates.agent import get_supported_providers as get_agent_providers
 from spawn.templates.chatbot import get_supported_providers as get_chatbot_providers
+from spawn.templates.data_project import normalize_data_type
 from spawn.utils.validators import validate_project_name
 
 
@@ -63,6 +64,17 @@ def plan_project(
             f"Unknown template: '{template}'. Valid templates: {valid}"
         )
 
+    for flag, value, choices in (
+        ("--cli-type", cli_type, metadata.available_cli_types),
+        ("--data-type", data_type, metadata.available_data_types),
+        ("--framework", framework, metadata.available_frameworks),
+        ("--provider", provider, metadata.available_providers),
+    ):
+        if value is not None and not choices:
+            raise InvalidInputError(
+                f"{flag} is not supported by template '{template}'. Remove it or choose a template that supports it."
+            )
+
     # 4. cli_type.
     if metadata.available_cli_types:
         if cli_type is None:
@@ -80,12 +92,8 @@ def plan_project(
     if metadata.available_data_types:
         if data_type is None:
             data_type = metadata.available_data_types[0]
-        elif data_type not in metadata.available_data_types:
-            valid = ", ".join(metadata.available_data_types)
-            raise InvalidInputError(
-                f"Invalid data_type: '{data_type}'. "
-                f"Valid options for '{template}': {valid}"
-            )
+        else:
+            data_type = normalize_data_type(data_type)
     else:
         data_type = None
 

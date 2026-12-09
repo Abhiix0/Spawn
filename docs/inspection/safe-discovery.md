@@ -15,7 +15,8 @@ inventory = discover_repository("./existing-project")
 
 - Roots are resolved to absolute directories and checked with `scandir`.
   Invalid or inaccessible roots raise `InspectionError(exit_code=7)`.
-  An explicitly supplied root symlink is resolved once; descendants are not.
+  An explicitly supplied root symlink or Windows junction is resolved once.
+  The resolved directory is the approved root for the rest of analysis.
 - Entries are examined without following symlinks; **neither file nor directory
   symlinks are included**. Broken links, self-loops, and out-of-root links are
   skipped with `discovery.symlink_skipped` informational diagnostics. Windows

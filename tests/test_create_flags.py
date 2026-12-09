@@ -1,6 +1,8 @@
 """`spawn create` flag correctness: --no-uv extras, interactive --dry-run, --config conflicts."""
 
+import errno
 import json
+import tomllib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -11,6 +13,7 @@ from spawn.cli.app import app
 from spawn.core.models import ProjectConfig
 from spawn.core.registry import get_metadata
 from spawn.generators import project_generator
+from spawn.templates.data_project import DATA_TYPE_LABELS
 
 runner = CliRunner()
 
@@ -60,24 +63,32 @@ def _meta():
 
 
 @pytest.mark.parametrize("slug", TEMPLATES)
-def test_no_uv_keeps_file_only_extras_and_warns(offline, slug):
+def test_no_uv_keeps_dependencies_and_configuration_without_subprocesses(offline, slug):
     extras = get_metadata(slug).available_extras
     result = _create(slug, extras, "--no-git", "--no-uv", "--yes")
 
     assert result.exit_code == 0, result.output
     project = Path("p")
     assert (project / ".pre-commit-config.yaml").is_file()
-    # These need pyproject.toml (CI and Docker both run `uv sync`).
-    assert not (project / "pyproject.toml").exists()
-    assert not (project / ".github" / "workflows" / "ci.yml").exists()
-    assert not (project / "Dockerfile").exists()
-    assert not (project / ".dockerignore").exists()
-
-    skipped = [e for e in extras if e != "pre-commit"]
-    assert f"Skipped without uv: {', '.join(skipped)} (need pyproject.toml)" in _flat(
-        result.output
-    )
-    assert _flat(result.output).count("Skipped without uv") == 1
+    manifest = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert manifest["project"]["name"] == "p"
+    groups = manifest["dependency-groups"]
+    assert {"pytest", "mypy", "pre-commit"} <= set(groups["dev"])
+    assert "pytest" not in groups["runtime"]
+    assert set(manifest["tool"]) >= {"ruff", "pytest", "mypy"}
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "python -m pip install --group runtime --group dev" in readme
+    assert "python -m pytest" in readme
+    assert "uv run" not in readme
+    ci = (project / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "python -m pip install --group runtime --group dev" in ci
+    assert "uv sync" not in ci
+    assert "Skipped without uv" not in result.output
+    if slug == "backend-api":
+        docker = (project / "Dockerfile").read_text(encoding="utf-8")
+        assert "python -m pip install --group runtime" in docker
+        assert "uv.lock" not in docker
+        assert (project / ".dockerignore").is_file()
     offline["initialize_uv"].assert_not_called()
     offline["install_packages"].assert_not_called()
     assert _meta()["uv"] is False
@@ -96,6 +107,178 @@ def test_no_uv_only_precommit_has_no_warning(offline):
     assert result.exit_code == 0, result.output
     assert Path("p/.pre-commit-config.yaml").is_file()
     assert "Skipped without uv" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("flags", "uses_uv"), [(["--no-uv"], False), (["--uv"], True), ([], True)]
+)
+def test_interactive_uv_selection_reaches_creation(offline, flags, uses_uv):
+    args = ["create", "--yes", *flags]
+    with (
+        patch("spawn.cli.prompts.typer.prompt", return_value="demo"),
+        patch("spawn.cli.prompts.questionary.select") as select,
+        patch("spawn.cli.prompts.questionary.checkbox") as checkbox,
+        patch("spawn.cli.prompts.typer.confirm", return_value=False),
+        patch("spawn.cli.prompts.Confirm.ask", return_value=False),
+    ):
+        select.return_value.ask.side_effect = ["MCP Server", "None"]
+        checkbox.return_value.ask.return_value = []
+        result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert Path("demo/pyproject.toml").is_file()
+    assert select.return_value.ask.call_count == 2
+    checkbox.return_value.ask.assert_called_once_with(kbi_msg="")
+    assert (
+        json.loads(Path("demo/.spawn/meta.json").read_text(encoding="utf-8"))["uv"]
+        is uses_uv
+    )
+    if uses_uv:
+        offline["initialize_uv"].assert_called_once()
+        assert offline["install_packages"].called
+    else:
+        offline["initialize_uv"].assert_not_called()
+        offline["install_packages"].assert_not_called()
+
+
+@pytest.mark.parametrize("cancel_at", ["select", "checkbox"])
+def test_interactive_prompt_cancellation_writes_nothing(offline, cancel_at):
+    with (
+        patch("spawn.cli.prompts.typer.prompt", return_value="demo"),
+        patch("spawn.cli.prompts.questionary.select") as select,
+        patch("spawn.cli.prompts.questionary.checkbox") as checkbox,
+    ):
+        select.return_value.ask.return_value = (
+            None if cancel_at == "select" else "MCP Server"
+        )
+        checkbox.return_value.ask.return_value = None
+        result = runner.invoke(app, ["create", "--no-uv"])
+
+    assert result.exit_code == 130, result.output
+    assert "Cancelled." in result.output
+    assert not Path("demo").exists()
+    offline["initialize_uv"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--framework", "fastapi"),
+        ("--provider", "openai"),
+        ("--cli-type", "utility"),
+        ("--data-type", "data-analysis"),
+        ("--extras", "pytest"),
+    ],
+)
+def test_interactive_template_options_are_rejected_before_prompting(flag, value):
+    with patch("spawn.cli.app.get_project_config") as prompt:
+        result = runner.invoke(app, ["create", flag, value, "--dry-run"])
+
+    assert result.exit_code == 1, result.output
+    assert "Use --name with --template" in _flat(result.output)
+    prompt.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("slug", "flag", "value"),
+    [
+        ("backend-api", "provider", "openai"),
+        ("mcp", "framework", "fastapi"),
+        ("mcp", "cli-type", "utility"),
+        ("cli", "data-type", "data-analysis"),
+    ],
+)
+@pytest.mark.parametrize("config_file", [False, True])
+def test_inapplicable_options_fail_cli_and_json(
+    tmp_path, monkeypatch, slug, flag, value, config_file
+):
+    monkeypatch.chdir(tmp_path)
+    if config_file:
+        path = tmp_path / "config.json"
+        path.write_text(
+            json.dumps(
+                {"name": "demo", "template": slug, flag.replace("-", "_"): value}
+            ),
+            encoding="utf-8",
+        )
+        args = ["--config", str(path)]
+    else:
+        args = ["--name", "demo", "--template", slug, "--" + flag, value]
+    result = runner.invoke(app, ["create", *args, "--dry-run"])
+    assert result.exit_code == 1, result.output
+    assert f"--{flag}" in result.output
+    assert slug in result.output
+    assert not (tmp_path / "demo").exists()
+
+
+def test_overlong_project_name_fails_before_generating(offline):
+    result = runner.invoke(
+        app, ["create", "--name", "x" * 350, "--template", "mcp", "--no-uv", "--no-git"]
+    )
+    assert result.exit_code == 1, result.output
+    assert "characters" in result.output
+    assert "WinError" not in result.output
+    assert list(Path.cwd().iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["café", "has space", "x?", "NUL", "a/b", r"a\b", "ends.", "ends ", "ends\n"],
+)
+def test_invalid_name_does_not_create_files(offline, name):
+    result = runner.invoke(
+        app, ["create", "--name", name, "--template", "mcp", "--no-uv", "--no-git"]
+    )
+    assert result.exit_code == 1, result.output
+    assert list(Path.cwd().iterdir()) == []
+
+
+def test_long_parent_valid_name_preserves_filesystem_exit_code(tmp_path, monkeypatch):
+    parent = tmp_path / ("a" * 60) / ("b" * 60)
+    parent.mkdir(parents=True)
+    monkeypatch.chdir(parent)
+    original = Path.mkdir
+
+    def fail_for_project(path, *args, **kwargs):
+        if path == parent / "project":
+            raise OSError(errno.ENAMETOOLONG, "path too long", path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", fail_for_project)
+    result = runner.invoke(
+        app, ["create", "--name", "project", "--template", "mcp", "--no-uv", "--no-git"]
+    )
+    assert result.exit_code == 3, result.output
+    assert "shallower parent directory" in _flat(result.output)
+    assert str(parent) not in result.output
+    assert not list(parent.iterdir())
+
+
+@pytest.mark.parametrize(("slug", "label"), DATA_TYPE_LABELS.items())
+def test_data_types_accept_cli_and_json_aliases(offline, slug, label):
+    from spawn.cli.noninteractive import build_config_from_file
+
+    for value in (slug, label):
+        result = runner.invoke(
+            app,
+            [
+                "create",
+                "--name",
+                "demo",
+                "--template",
+                "data",
+                "--data-type",
+                value,
+                "--dry-run",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        path = Path("config.json")
+        path.write_text(
+            json.dumps({"name": "demo", "template": "data", "data_type": value}),
+            encoding="utf-8",
+        )
+        assert build_config_from_file(path).data_type == slug
+    assert not Path("demo").exists()
 
 
 @pytest.mark.parametrize("slug", TEMPLATES)
@@ -154,7 +337,7 @@ def test_interactive_dry_run_writes_nothing(
     assert list(tmp_path.iterdir()) == []
     assert result.exit_code == 0, result.output
     assert "Config valid" in result.output
-    mock_get.assert_called_once()
+    mock_get.assert_called_once_with()
     mock_generate.assert_not_called()
 
 

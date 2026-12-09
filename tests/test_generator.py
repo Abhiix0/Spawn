@@ -1,3 +1,4 @@
+import errno
 from unittest.mock import patch
 
 import pytest
@@ -242,7 +243,7 @@ def test_write_text_failure_raises_spawn_error_and_cleans_up(
         nonlocal call_count
         call_count += 1
         if call_count == 2:
-            raise OSError("No space left on device")
+            raise OSError(errno.ENOSPC, "No space left on device", self)
         return original_write_text(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "write_text", _failing_write_text)
@@ -326,7 +327,7 @@ def test_backend_api_extras_in_dependencies():
 
 
 def test_backend_api_no_extras_excludes_optional_deps():
-    """Without extras, ruff/pytest/httpx must NOT appear in dependencies."""
+    """Default test dependencies stay out of runtime dependencies."""
     from spawn.core.registry import instantiate_template
 
     config = ProjectConfig(
@@ -343,7 +344,7 @@ def test_backend_api_no_extras_excludes_optional_deps():
     assert "httpx" not in deps
     assert "fastapi" in deps
     assert "uvicorn[standard]" in deps
-    assert template.get_dev_dependencies() == []
+    assert template.get_dev_dependencies() == ["pytest", "httpx"]
 
 
 @patch("spawn.generators.project_generator.install_packages")

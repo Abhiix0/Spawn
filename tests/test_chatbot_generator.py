@@ -233,7 +233,10 @@ def test_chatbot_pydantic_ai_install_packages_called(tmp_path, monkeypatch):
         patch.object(ChatbotTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg(framework="pydantic-ai"))
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "pydantic-ai" in args
     assert "python-dotenv" in args
 
@@ -246,7 +249,10 @@ def test_chatbot_openai_sdk_install_packages_called(tmp_path, monkeypatch):
         patch.object(ChatbotTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg(framework="openai-sdk"))
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "openai" in args
     assert "python-dotenv" in args
     assert "pydantic-ai[openai]" not in args
@@ -303,7 +309,10 @@ def test_chatbot_pydantic_ai_only_pydantic_dep(tmp_path, monkeypatch):
         patch.object(ChatbotTemplate, "post_install"),
     ):
         ProjectGenerator().generate(_cfg(framework="pydantic-ai"))
-    args = mock_install.call_args[0][1]
+    runtime_call = next(
+        call for call in mock_install.call_args_list if not call.kwargs.get("dev")
+    )
+    args = runtime_call.args[1]
     assert "pydantic-ai" in args
     assert "openai" not in args
     assert "anthropic" not in args

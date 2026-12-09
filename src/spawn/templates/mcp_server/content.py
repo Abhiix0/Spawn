@@ -93,8 +93,8 @@ GITHUB_ACTIONS_CI_PYTEST_STEP = """\
 """
 
 
-def make_readme() -> str:
-    return """\
+def make_readme(*, use_uv: bool = True) -> str:
+    content = """\
 # {project_name}
 
 An MCP (Model Context Protocol) server, generated with Spawn.
@@ -144,6 +144,18 @@ read.
 uv run pytest
 ```
 """
+    if use_uv:
+        return content
+    return content.replace(
+        '"command": "uv",\n'
+        '      "args": ["--directory", "/absolute/path/to/{project_name}", "run", "python", "-m", "src.server"]',
+        '"command": "/absolute/path/to/{project_name}/.venv/bin/python",\n'
+        '      "args": ["/absolute/path/to/{project_name}/src/server.py"]',
+    ).replace(
+        "path, then restart Claude Desktop.",
+        "path. On Windows use the `.venv/Scripts/python.exe` interpreter. "
+        "Then restart Claude Desktop.",
+    )
 
 
 def make_agents_md() -> str:

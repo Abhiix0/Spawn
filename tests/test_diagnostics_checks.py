@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -12,6 +13,7 @@ import pytest
 from fixtures.onboard_repository import FILES
 
 from spawn.diagnostics import service
+from spawn.diagnostics.checks import RULES
 from spawn.diagnostics.models import Evidence, Outcome, Severity
 from spawn.diagnostics.serialization import from_json, to_json
 from spawn.inspection import _reading
@@ -30,6 +32,16 @@ name = "cli"
 cli = "cli:main"
 """
 _PATHS = "[tool.pytest.ini_options]\ntestpaths = "
+
+
+def test_canonical_catalog_lists_the_shipping_registry():
+    path = Path(__file__).resolve().parents[1] / "docs" / "diagnostics-report.md"
+    listed = re.findall(
+        r"^\| `(py-[a-z0-9-]+)` \|", path.read_text(encoding="utf-8"), re.M
+    )
+    assert sorted(listed) == sorted(rule.rule_id for rule in RULES)
+
+
 _CASES = [
     (
         "py-entry-001",

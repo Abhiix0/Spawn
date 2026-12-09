@@ -1,5 +1,8 @@
 import datetime
+import os
+import stat
 import subprocess
+import tomllib
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -51,17 +54,167 @@ def test_append_section_success_and_idempotency(tmp_path):
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text("[project]\nname = 'demo'\n", encoding="utf-8")
 
-    assert _append_section(tmp_path, "[tool.ruff]", RUFF_PYPROJECT_SECTION) is True
+    assert _append_section(tmp_path, "ruff", RUFF_PYPROJECT_SECTION) is True
     content_after_first = pyproject.read_text(encoding="utf-8")
     assert "[tool.ruff]" in content_after_first
     assert "line-length = 88" in content_after_first
 
-    assert _append_section(tmp_path, "[tool.ruff]", RUFF_PYPROJECT_SECTION) is False
+    assert _append_section(tmp_path, "ruff", RUFF_PYPROJECT_SECTION) is False
     assert pyproject.read_text(encoding="utf-8") == content_after_first
 
 
 def test_append_section_missing_pyproject(tmp_path):
-    assert _append_section(tmp_path, "[tool.ruff]", RUFF_PYPROJECT_SECTION) is False
+    assert _append_section(tmp_path, "ruff", RUFF_PYPROJECT_SECTION) is False
+
+
+@pytest.mark.parametrize(
+    ("add_config", "configuration"),
+    [
+        (add_mypy_config, "[tool]\nmypy = {strict = true}\n"),
+        (add_mypy_config, "tool.mypy.strict = true\n"),
+        (add_mypy_config, '["tool"."mypy"]\nstrict = true\n'),
+        (add_mypy_config, "[tool.mypy]\nstrict = true\n"),
+        (add_ruff_config, "[tool]\nruff = {line-length = 100}\n"),
+        (add_ruff_config, "[tool.ruff]\nline-length = 100\n"),
+        (add_ruff_config, "[tool.ruff.lint]\nselect = ['E']\n"),
+        (
+            add_pytest_config,
+            "[tool]\npytest = {ini_options = {testpaths = ['spec']}}\n",
+        ),
+        (add_pytest_config, "[tool.pytest.ini_options]\ntestpaths = ['spec']\n"),
+    ],
+)
+def test_existing_tool_config_is_preserved(tmp_path, add_config, configuration):
+    manifest = tmp_path / "pyproject.toml"
+    original = configuration.encode()
+    assert tomllib.loads(configuration)["tool"]
+    manifest.write_bytes(original)
+
+    assert add_config(tmp_path) is False
+    assert manifest.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("original", "newline"),
+    [
+        ("# café\n[project]\nname = 'café'\n", b"\n"),
+        ("# café\r\n[project]\r\nname = 'café'\r\n", b"\r\n"),
+        ("# café\n[project]\r\nname = 'café'\r\n", b"\r\n"),
+        ("# café\r\n[project]\r\nname = 'café'", b"\r\n"),
+        ("# café only", b"\n"),
+    ],
+    ids=["lf", "crlf", "mixed", "unterminated", "single-line"],
+)
+def test_append_preserves_raw_bytes_and_newline_convention(tmp_path, original, newline):
+    manifest = tmp_path / "pyproject.toml"
+    before = original.encode()
+    manifest.write_bytes(before)
+
+    assert add_ruff_config(tmp_path) is True
+    updated = manifest.read_bytes()
+    assert updated == before + RUFF_PYPROJECT_SECTION.encode().replace(b"\n", newline)
+    assert tomllib.loads(updated.decode())["tool"]["ruff"] == {"line-length": 88}
+    assert add_ruff_config(tmp_path) is False
+    assert manifest.read_bytes() == updated
+
+
+def test_append_validates_candidate_and_preserves_unrelated_values(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"# [tool.ruff] is an example\n[tool.other]\nvalue = nan\n"
+    manifest.write_bytes(original)
+    assert add_ruff_config(tmp_path) is True
+    assert manifest.read_bytes() == original + RUFF_PYPROJECT_SECTION.encode()
+    assert "ruff" in tomllib.loads(manifest.read_bytes().decode())["tool"]
+
+
+def test_append_refuses_a_valid_candidate_with_unexpected_additions(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    section = RUFF_PYPROJECT_SECTION + "\n[tool.unrelated]\nvalue = true\n"
+    assert "unrelated" in tomllib.loads(original.decode() + section)["tool"]
+
+    with pytest.raises(SpawnError, match="manually"):
+        _append_section(tmp_path, "ruff", section)
+    assert manifest.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "original", [b"[project\n", b"tool = {mypy = {strict = true}}\n"]
+)
+def test_refuses_toml_that_cannot_be_edited_safely(tmp_path, original):
+    manifest = tmp_path / "pyproject.toml"
+    manifest.write_bytes(original)
+    with pytest.raises(SpawnError, match="manually"):
+        add_ruff_config(tmp_path)
+    assert manifest.read_bytes() == original
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+def test_write_failure_leaves_original_and_cleans_up(tmp_path, monkeypatch, operation):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+
+    def fail_write(*args, **kwargs):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(os, operation, fail_write)
+    with pytest.raises(OSError, match="simulated write failure"):
+        add_ruff_config(tmp_path)
+    assert manifest.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+@pytest.mark.parametrize("change", ["edit", "replace", "remove"])
+def test_concurrent_manifest_change_is_preserved(tmp_path, monkeypatch, change):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    edited = original + b"# concurrent edit\n"
+    manifest.write_bytes(original)
+    fsync = os.fsync
+
+    def change_manifest(fd):
+        fsync(fd)
+        if change == "edit":
+            manifest.write_bytes(edited)
+        elif change == "replace":
+            replacement = manifest.with_suffix(".new")
+            replacement.write_bytes(original)
+            replacement.replace(manifest)
+        else:
+            manifest.unlink()
+
+    monkeypatch.setattr(os, "fsync", change_manifest)
+    with pytest.raises((SpawnError, FileNotFoundError)):
+        add_ruff_config(tmp_path)
+    assert not (tmp_path / ".pyproject.toml.spawn-tmp").exists()
+    if change == "remove":
+        assert not manifest.exists()
+    else:
+        assert manifest.read_bytes() == (edited if change == "edit" else original)
+
+
+def test_existing_staging_file_is_left_alone(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    staging = tmp_path / ".pyproject.toml.spawn-tmp"
+    staging.write_bytes(b"another writer's file")
+
+    with pytest.raises(SpawnError, match="spawn-tmp exists"):
+        add_ruff_config(tmp_path)
+    assert manifest.read_bytes() == original
+    assert staging.read_bytes() == b"another writer's file"
+
+
+def test_append_preserves_permissions(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    manifest.write_bytes(b"[project]\nname = 'demo'\n")
+    manifest.chmod(0o640)
+    original_mode = stat.S_IMODE(manifest.stat().st_mode)
+    assert add_ruff_config(tmp_path) is True
+    assert stat.S_IMODE(manifest.stat().st_mode) == original_mode
 
 
 def test_write_license_mit_success(tmp_path):
@@ -199,6 +352,18 @@ def test_write_ci_workflow_no_dependencies(tmp_path):
     assert "Install dependencies" in content
     assert "uv run ruff check ." not in content
     assert "uv run pytest" not in content
+
+
+def test_write_ci_workflow_leaves_optional_tools_to_explicit_installation(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[project.optional-dependencies]\ndev = ["ruff", "pytest"]\n',
+        encoding="utf-8",
+    )
+
+    assert write_ci_workflow(tmp_path) is True
+    workflow = (tmp_path / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "uv run ruff" not in workflow
+    assert "uv run pytest" not in workflow
 
 
 def test_write_ci_workflow_step_selection(tmp_path):

@@ -6,6 +6,7 @@ LICENSE
 README.md
 data/sample.csv
 notebooks/analysis.ipynb
+pyproject.toml
 reports/.gitkeep
 src/__init__.py
 tests/__init__.py

@@ -71,6 +71,75 @@ def test_real_warning_thresholds(repo, flags, code):
     assert report["status"] == "complete"
 
 
+@pytest.mark.parametrize(
+    "threshold", [[], ["--fail-on", "warning"], ["--fail-on", "error"]]
+)
+@pytest.mark.parametrize("has_finding", [False, True])
+def test_complete_discovery_can_produce_partial_analysis(repo, threshold, has_finding):
+    if has_finding:
+        (repo / "pyproject.toml").write_text(
+            _MANIFEST.format("missing"), encoding="utf-8"
+        )
+    (repo / "Makefile").write_text("test:\n\tpytest -c $(VARIABLE)\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["diagnose", str(repo), "--json", *threshold])
+
+    assert (result.exit_code, result.stderr) == (9, "")
+    report = from_json(result.stdout_bytes)
+    assert report.coverage is Coverage.COMPLETE
+    assert report.status.value == "partial" and not report.is_clean
+    assert report.outcome_counts[Outcome.UNKNOWN] == 1
+    assert len(report.findings) == int(has_finding)
+
+
+@pytest.mark.parametrize(
+    "threshold", [[], ["--fail-on", "warning"], ["--fail-on", "error"]]
+)
+@pytest.mark.parametrize("checks_apply", [False, True])
+def test_complete_report_without_findings_explains_applicability(
+    repo, threshold, checks_apply
+):
+    if not checks_apply:
+        (repo / "pyproject.toml").write_text(
+            '[project]\nname = "example"\n', encoding="utf-8"
+        )
+    args = ["diagnose", str(repo), *threshold]
+    result = runner.invoke(app, [*args, "--json"])
+    human = runner.invoke(app, args)
+    assert (result.exit_code, human.exit_code, result.stderr, human.stderr) == (
+        0,
+        0,
+        "",
+        "",
+    )
+    report = from_json(result.stdout_bytes)
+    assert report.coverage is Coverage.COMPLETE and report.status.value == "complete"
+    assert not report.findings and report.is_clean is checks_apply
+    if checks_apply:
+        assert "No supported problems found" in human.stdout
+    else:
+        assert (
+            report.outcome_counts[Outcome.NOT_APPLICABLE] == len(report.outcomes) == 5
+        )
+        assert "No applicable checks were evaluated" in human.stdout
+
+
+def test_partial_terminal_explains_findings_and_unresolved_checks(repo):
+    (repo / "pyproject.toml").write_text(_MANIFEST.format("missing"), encoding="utf-8")
+    (repo / "Makefile").write_text("test:\n\tpytest -c $(VARIABLE)\n", encoding="utf-8")
+    result = runner.invoke(app, ["diagnose", str(repo)])
+    assert result.exit_code == 9
+    assert "Some checks remain unresolved" in result.stdout
+    assert "Confirmed findings are shown" in result.stdout
+
+
+def test_diagnose_help_explains_partial_exit_and_catalog():
+    result = runner.invoke(app, ["diagnose", "--help"], env={"COLUMNS": "140"})
+    assert result.exit_code == 0
+    assert "Exit 9 on partial analysis, even without" in result.stdout
+    assert "spawn/diagnostics/report.md" in result.stdout
+
+
 def test_partial_precedes_threshold_and_json_flags_are_inert(repo):
     manifest = _MANIFEST.format("missing") + '\n[tool.example]\nvalue = "unused"\n'
     (repo / "pyproject.toml").write_text(manifest, encoding="utf-8")
@@ -92,7 +161,7 @@ def test_partial_precedes_threshold_and_json_flags_are_inert(repo):
 
 
 def test_invalid_root_and_usage(tmp_path):
-    for flags in ([], ["--json"]):
+    for flags in ([], ["--json"], ["--json", "--fail-on", "warning"]):
         result = runner.invoke(
             app, ["diagnose", str(tmp_path / "private-canary"), *flags]
         )
@@ -113,12 +182,15 @@ def test_invalid_root_and_usage(tmp_path):
         (EOFError(), 130),
     ],
 )
-def test_failures_are_generic_and_stderr_only(monkeypatch, failure, code):
+@pytest.mark.parametrize("threshold", [[], ["--fail-on", "warning"]])
+def test_failures_are_generic_and_stderr_only(monkeypatch, failure, code, threshold):
     def run(path):
         raise failure
 
     monkeypatch.setattr(service, "run_diagnostics", run)
-    result = runner.invoke(app, ["diagnose", "--json"], env={"SPAWN_DEBUG": "1"})
+    result = runner.invoke(
+        app, ["diagnose", "--json", *threshold], env={"SPAWN_DEBUG": "1"}
+    )
     assert (result.exit_code, result.stdout) == (code, "")
     assert result.stderr and "private-canary" not in result.stderr
 

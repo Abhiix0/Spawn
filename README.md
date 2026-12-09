@@ -78,7 +78,7 @@ Existing repositories present a different challenge: understanding the structure
 |---|---|
 | **Intent-based templates** | Backend API (FastAPI / Flask / Django), CLI Application (Typer / Click / Argparse), Automation Tool, AI Chatbot, AI Agent, RAG System, Data Project (Analysis / Dashboard / ETL / Machine Learning), MCP Server |
 | **Bring your own structure** | Paste any folder layout — Tree, Markdown list, or Indented — and Spawn builds exactly that, no blueprint required |
-| **Extras system** | Opt-in ruff, pytest, Docker, GitHub Actions — installed and wired automatically |
+| **Extras system** | Optional Ruff, pytest configuration, Docker, and GitHub Actions support |
 | **Dependency installation** | `uv add` runs automatically with the right packages for your choices |
 | **Git + uv** | Optionally runs `git init`, `uv init`, and `uv venv` |
 | **Non-interactive mode** | Scaffold with `--name`/`--template`/etc. flags or a `--config` JSON file — zero prompts, safe for scripts and agents |
@@ -145,7 +145,7 @@ Running `spawn` with no arguments shows the banner, the installed version, and t
 
 ```
 SPAWN — scaffold your next project
-v1.3.0
+v1.3.1
 
 Commands
   create    Scaffold a new project
@@ -795,10 +795,10 @@ spawn doctor --fix --license mit
 
 ```bash
 spawn version
-# → Spawn v1.3.0
+# → Spawn v1.3.1
 
 spawn --version
-# → Spawn v1.3.0
+# → Spawn v1.3.1
 ```
 
 ### `spawn onboard`
@@ -876,11 +876,16 @@ spawn diagnose . --json --fail-on warning
 ```
 
 Diagnose checks five supported Python configuration patterns and shows evidence
-for each issue it finds. A partial report can contain zero findings and still
-leave checks unresolved. With `--fail-on`, exit 8 means the requested threshold
-was met and exit 9 means analysis was incomplete and the threshold was not met.
-See the [command reference](docs/commands.md#spawn-diagnose)
-and [rule catalog](docs/diagnostics-report.md#python-checks).
+for each issue it finds. Complete analysis exits 0 by default, even with findings.
+With `--fail-on`, a matching finding in a complete report exits 8. Partial analysis
+always exits 9, even without `--fail-on`. A partial report can contain confirmed
+findings above the threshold or have zero findings while checks remain unresolved.
+Review `status`, `coverage`, and `is_clean` before interpreting a zero finding count.
+
+See the [command reference](docs/commands.md#spawn-diagnose) and the
+[rule catalog](docs/diagnostics-report.md#python-checks). Installed wheels also
+include the catalog at `spawn/diagnostics/report.md`, listed by
+`python -m pip show -f spawnio` in the installation environment.
 
 ### `spawn inspect`
 

@@ -5,6 +5,7 @@ AGENTS.md
 CHANGELOG.md
 LICENSE
 README.md
+pyproject.toml
 src/__init__.py
 src/agent/__init__.py
 src/agent/run.py

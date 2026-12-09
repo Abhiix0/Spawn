@@ -1,5 +1,7 @@
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from spawn.core.exceptions import FilesystemError, SpawnError
@@ -7,6 +9,7 @@ from spawn.generators.project_files import (
     add_mypy_config,
     add_pytest_config,
     add_ruff_config,
+    read_pyproject,
     write_agents_md_generic,
     write_changelog,
     write_ci_workflow,
@@ -34,10 +37,15 @@ def _safe_write_path(project_path: Path, filename: str) -> Path:
       rejected unconditionally because we cannot verify where they point.
     """
     root = project_path.resolve()
-    target = (project_path / filename).resolve()
+    try:
+        target = (project_path / filename).resolve()
+    except RuntimeError as exc:
+        raise FilesystemError(
+            f"Doctor --fix could not resolve '{filename}': {exc}"
+        ) from exc
 
     # The resolved target must be inside the project root.
-    if not target.is_relative_to(root):
+    if target == root or not target.is_relative_to(root):
         raise FilesystemError(
             f"Doctor --fix refused: '{filename}' resolves outside the project root."
         )
@@ -49,7 +57,7 @@ def _safe_write_path(project_path: Path, filename: str) -> Path:
     partial = project_path
     for part in parts:
         partial = partial / part
-        if partial.is_symlink():
+        if partial.is_symlink() or partial.is_junction():
             # Dangling symlink — target does not exist.
             if not partial.exists():
                 raise FilesystemError(
@@ -84,7 +92,7 @@ class FixResult:
 _ALWAYS_MANUAL: dict[str, str] = {
     "Dockerfile": "needs your app's entrypoint",
     ".env.example": "depends on your project's variables",
-    "pyproject.toml": "run 'uv init'",
+    "pyproject.toml": "for Python projects, run 'uv init'",
 }
 
 _DEV_TOOL_PACKAGES: list[tuple[str, str]] = [
@@ -95,13 +103,44 @@ _DEV_TOOL_PACKAGES: list[tuple[str, str]] = [
 ]
 
 
+def _python_fix_blocker(project_path: Path) -> str | None:
+    try:
+        manifest = read_pyproject(project_path)
+    except FileNotFoundError:
+        return "no pyproject.toml"
+    except ValueError:
+        return "repair invalid pyproject.toml manually before applying Python fixes"
+    except (SpawnError, OSError) as exc:
+        return f"cannot use pyproject.toml for Python fixes: {exc}"
+
+    project = manifest.get("project")
+    if not isinstance(project, dict):
+        return "pyproject.toml does not declare a named Python project"
+    name = project.get("name")
+    if not isinstance(name, str) or not re.fullmatch(
+        r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", name
+    ):
+        return "pyproject.toml does not declare a valid Python project name"
+    if "version" in project and (
+        not isinstance(project["version"], str) or not project["version"].strip()
+    ):
+        return "repair the invalid project version in pyproject.toml manually"
+    return None
+
+
 def _guarded(
-    project_path: Path, filename: str, write_fn: Callable[[], bool]
+    project_path: Path,
+    filename: str,
+    write_fn: Callable[[], bool],
+    *,
+    requires_python: bool = False,
 ) -> Callable[[], bool]:
     """Return a lambda that validates the write path before calling *write_fn*."""
 
     def _apply() -> bool:
         _safe_write_path(project_path, filename)
+        if requires_python and (reason := _python_fix_blocker(project_path)):
+            raise FilesystemError(f"Python fix refused: {reason}.")
         return write_fn()
 
     return _apply
@@ -113,10 +152,31 @@ def plan_fixes(
     license_kind: str | None = None,
 ) -> tuple[list[FixAction], list[tuple[str, str]]]:
     failed = {c.name for c in checks if not c.passed}
-    has_pyproject = (project_path / "pyproject.toml").is_file()
+    python_blocker = _python_fix_blocker(project_path)
 
     actions: list[FixAction] = []
     manual: list[tuple[str, str]] = []
+
+    def plan_python_file(
+        check: str, description: str, filename: str, write_fn: Callable[[Path], bool]
+    ) -> None:
+        if check not in failed:
+            return
+        if python_blocker:
+            manual.append((check, python_blocker))
+            return
+        actions.append(
+            FixAction(
+                check,
+                description,
+                _guarded(
+                    project_path,
+                    filename,
+                    partial(write_fn, project_path),
+                    requires_python=True,
+                ),
+            )
+        )
 
     if "README.md" in failed:
         actions.append(
@@ -131,29 +191,10 @@ def plan_fixes(
             )
         )
 
-    if "AGENTS.md" in failed:
-        actions.append(
-            FixAction(
-                check="AGENTS.md",
-                description="Create AGENTS.md",
-                apply=_guarded(
-                    project_path,
-                    "AGENTS.md",
-                    lambda: write_agents_md_generic(project_path),
-                ),
-            )
-        )
-
-    if ".gitignore" in failed:
-        actions.append(
-            FixAction(
-                check=".gitignore",
-                description="Create .gitignore",
-                apply=_guarded(
-                    project_path, ".gitignore", lambda: write_gitignore(project_path)
-                ),
-            )
-        )
+    plan_python_file(
+        "AGENTS.md", "Create AGENTS.md", "AGENTS.md", write_agents_md_generic
+    )
+    plan_python_file(".gitignore", "Create .gitignore", ".gitignore", write_gitignore)
 
     if "CHANGELOG.md" in failed:
         actions.append(
@@ -184,93 +225,43 @@ def plan_fixes(
         else:
             manual.append(("LICENSE", "pass --license mit to add one"))
 
-    if "Tests" in failed:
-        actions.append(
-            FixAction(
-                check="Tests",
-                description="Create tests/ directory",
-                apply=_guarded(
-                    project_path, "tests", lambda: write_tests_dir(project_path)
-                ),
-            )
+    plan_python_file("Tests", "Create tests/ directory", "tests", write_tests_dir)
+
+    for check, tool, add_config in (
+        ("Pytest", "Pytest", add_pytest_config),
+        ("Ruff", "Ruff", add_ruff_config),
+        ("Type Checking", "Mypy", add_mypy_config),
+    ):
+        if check not in failed:
+            continue
+        if python_blocker:
+            manual.append((check, python_blocker))
+            continue
+        try:
+            if not add_config(project_path, dry_run=True):
+                continue
+        except (SpawnError, OSError) as exc:
+            manual.append((check, str(exc)))
+            continue
+        plan_python_file(
+            check,
+            f"Add {tool} configuration to pyproject.toml",
+            "pyproject.toml",
+            add_config,
         )
 
-    if "Pytest" in failed:
-        if has_pyproject:
-            actions.append(
-                FixAction(
-                    check="Pytest",
-                    description="Add Pytest configuration to pyproject.toml",
-                    apply=_guarded(
-                        project_path,
-                        "pyproject.toml",
-                        lambda: add_pytest_config(project_path),
-                    ),
-                )
-            )
-        else:
-            manual.append(("Pytest", "no pyproject.toml"))
-
-    if "Ruff" in failed:
-        if has_pyproject:
-            actions.append(
-                FixAction(
-                    check="Ruff",
-                    description="Add Ruff configuration to pyproject.toml",
-                    apply=_guarded(
-                        project_path,
-                        "pyproject.toml",
-                        lambda: add_ruff_config(project_path),
-                    ),
-                )
-            )
-        else:
-            manual.append(("Ruff", "no pyproject.toml"))
-
-    if "Type Checking" in failed:
-        if has_pyproject:
-            actions.append(
-                FixAction(
-                    check="Type Checking",
-                    description="Add Mypy configuration to pyproject.toml",
-                    apply=_guarded(
-                        project_path,
-                        "pyproject.toml",
-                        lambda: add_mypy_config(project_path),
-                    ),
-                )
-            )
-        else:
-            manual.append(("Type Checking", "no pyproject.toml"))
-
-    if "Pre-commit" in failed:
-        actions.append(
-            FixAction(
-                check="Pre-commit",
-                description="Create .pre-commit-config.yaml",
-                apply=_guarded(
-                    project_path,
-                    ".pre-commit-config.yaml",
-                    lambda: write_precommit_config(project_path),
-                ),
-            )
-        )
-
-    if "GitHub Actions" in failed:
-        if has_pyproject:
-            actions.append(
-                FixAction(
-                    check="GitHub Actions",
-                    description="Create GitHub Actions CI workflow",
-                    apply=_guarded(
-                        project_path,
-                        ".github/workflows/ci.yml",
-                        lambda: write_ci_workflow(project_path),
-                    ),
-                )
-            )
-        else:
-            manual.append(("GitHub Actions", "no pyproject.toml"))
+    plan_python_file(
+        "Pre-commit",
+        "Create .pre-commit-config.yaml",
+        ".pre-commit-config.yaml",
+        write_precommit_config,
+    )
+    plan_python_file(
+        "GitHub Actions",
+        "Create GitHub Actions CI workflow",
+        ".github/workflows/ci.yml",
+        write_ci_workflow,
+    )
 
     if "Git Repository" in failed:
 

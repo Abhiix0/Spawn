@@ -8,6 +8,7 @@ from spawn.core.exceptions import InvalidInputError, SpawnError
 from spawn.core.models import ProjectConfig
 from spawn.core.planning import supported_providers
 from spawn.core.registry import get_metadata, list_templates
+from spawn.templates.data_project import DATA_TYPE_LABELS, normalize_data_type
 from spawn.utils.console import console
 from spawn.utils.validators import validate_project_name
 
@@ -72,7 +73,7 @@ def _prompt_optional_setup() -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def get_project_config() -> ProjectConfig:
+def get_project_config(*, use_uv: bool | None = None) -> ProjectConfig:
     # --- Project name ---
     while True:
         project_name = typer.prompt(typer.style("Project Name", fg=typer.colors.CYAN))
@@ -103,7 +104,7 @@ def get_project_config() -> ProjectConfig:
     chosen_slug = slug_by_display[chosen_display]
 
     if chosen_slug == "__custom_structure__":
-        return _get_custom_structure_config(project_name)
+        return _get_custom_structure_config(project_name, use_uv=use_uv)
 
     template = chosen_slug
 
@@ -122,9 +123,9 @@ def get_project_config() -> ProjectConfig:
 
     # --- Data type ---
     if meta and meta.available_data_types:
-        data_types = meta.available_data_types
+        data_types = [DATA_TYPE_LABELS[slug] for slug in meta.available_data_types]
         chosen = _select("Choose Project Type", data_types, default=data_types[0])
-        selected_data_type = chosen
+        selected_data_type = normalize_data_type(chosen)
 
     # --- Framework ---
     if meta and meta.available_frameworks:
@@ -173,10 +174,13 @@ def get_project_config() -> ProjectConfig:
         cli_type=selected_cli_type,
         data_type=selected_data_type,
         provider=selected_provider,
+        use_uv=use_uv if use_uv is not None else True,
     )
 
 
-def _get_custom_structure_config(project_name: str) -> ProjectConfig:
+def _get_custom_structure_config(
+    project_name: str, *, use_uv: bool | None = None
+) -> ProjectConfig:
     """
     Interactive prompt for the Custom Structure path.
 
@@ -224,9 +228,10 @@ def _get_custom_structure_config(project_name: str) -> ProjectConfig:
     generate_claude_md = Confirm.ask(
         "Also generate CLAUDE.md for Claude Code?", default=False
     )
-    use_uv = typer.confirm(
-        typer.style("Initialize uv?", fg=typer.colors.CYAN), default=True
-    )
+    if use_uv is None:
+        use_uv = typer.confirm(
+            typer.style("Initialize uv?", fg=typer.colors.CYAN), default=True
+        )
     custom_dependencies: list[str] = []
     if use_uv:
         deps_raw = typer.prompt(

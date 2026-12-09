@@ -188,11 +188,12 @@ def test_all_templates_no_extras_runtime_clean(slug, options):
         )
 
     dev_deps = template.get_dev_dependencies()
-    if slug == "cli":
-        # CLI projects always ship pytest in dev group for out-of-the-box testing
-        assert dev_deps == ["pytest"]
-    else:
+    if slug == "backend-api" and options["framework"] == "django":
         assert dev_deps == []
+    elif slug == "backend-api" and options["framework"] == "fastapi":
+        assert dev_deps == ["pytest", "httpx"]
+    else:
+        assert dev_deps == ["pytest"]
 
 
 def test_generator_installs_runtime_and_dev_dependencies_separately(

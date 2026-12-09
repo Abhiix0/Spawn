@@ -35,16 +35,18 @@ CONDITIONS = {
         "--framework": "Choices and the resolved default depend on the template.",
         "--provider": "Choices and the resolved default depend on the template and framework.",
         "--cli-type": "Applies to the cli template.",
-        "--data-type": "Applies to the data template.",
+        "--data-type": "Applies to the data template. Accepts the listed slugs and their display labels.",
+        "--uv": "With --no-uv, write a static dependency manifest without installing packages.",
         "--extras": "Comma-separated choices depend on the template.",
     },
     "doctor": {
+        "--fix": "Python-specific fixes require a named Python project. TOML edits preserve existing configuration or are left for manual action.",
         "--dry-run": "Requires --fix.",
         "--yes": "Requires --fix.",
         "--license": "Requires --fix. Accepts mit.",
     },
     "diagnose": {
-        "--fail-on": "Applies to complete analysis. Partial analysis always exits 9.",
+        "--fail-on": "Applies to complete analysis. Partial analysis exits 9 even without this option and retains confirmed findings.",
         "--verbose": "Affects human output only.",
         "--no-color": "Affects human output only.",
     },
@@ -153,7 +155,7 @@ def exit_contract(commands):
         0: "Success.",
         exceptions.InvalidInputError.exit_code: "Invalid input or config, or a Doctor score below 50%.",
         2: "CLI usage error.",
-        exceptions.FilesystemError.exit_code: "Filesystem error.",
+        exceptions.FilesystemError.exit_code: "Filesystem error, including an existing create destination.",
         exceptions.ToolchainError.exit_code: "Toolchain error.",
         exceptions.GenerationError.exit_code: "Generation or template error.",
         exceptions.PublishError.exit_code: "GitHub publish error.",
@@ -168,9 +170,11 @@ def exit_contract(commands):
         )
 
         codes[DIAGNOSE_FINDINGS_EXIT_CODE] = (
-            "Complete analysis met the requested threshold."
+            "Complete analysis has a finding at or above the requested threshold."
         )
-        codes[DIAGNOSE_PARTIAL_EXIT_CODE] = "Partial analysis, regardless of threshold."
+        codes[DIAGNOSE_PARTIAL_EXIT_CODE] = (
+            "Partial analysis, even without --fail-on. Confirmed findings remain in the report."
+        )
     return [{"code": code, "meaning": codes[code]} for code in sorted(codes)]
 
 
@@ -259,19 +263,34 @@ def wheel_provenance(
         )
     dist_info = f"{project['name']}-{version}.dist-info/METADATA"
     source_files = {
-        path.removeprefix("src/")
+        path.removeprefix("src/"): path
         for path in git(source_root, "ls-files", "--", "src/spawn").splitlines()
     }
+    manifest = tomllib.loads(
+        (source_root / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    wheel_config = (
+        manifest.get("tool", {})
+        .get("hatch", {})
+        .get("build", {})
+        .get("targets", {})
+        .get("wheel", {})
+    )
+    for source, name in wheel_config.get("force-include", {}).items():
+        if name.startswith("spawn/"):
+            if name in source_files:
+                raise ValueError(f"Conflicting wheel source paths for {name}")
+            source_files[name] = source
     with ZipFile(wheel) as archive:
         names = archive.namelist()
         package_files = {name for name in names if name.startswith("spawn/")}
-        if len(names) != len(set(names)) or package_files != source_files:
+        if len(names) != len(set(names)) or package_files != source_files.keys():
             raise ValueError("Wheel package file list disagrees with tagged source")
-        for name in sorted(source_files):
+        for name, source in sorted(source_files.items()):
             contents = archive.read(name)
             relpath = name.removeprefix("spawn/")
             tagged = subprocess.check_output(
-                ["git", "cat-file", "blob", f"{expected_commit}:src/{name}"],
+                ["git", "cat-file", "blob", f"{expected_commit}:{source}"],
                 cwd=source_root,
             )
             if contents != tagged or contents != (installed / relpath).read_bytes():

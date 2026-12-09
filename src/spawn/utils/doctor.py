@@ -11,6 +11,8 @@ from typing import Callable, List
 from rich.panel import Panel
 from rich.text import Text
 
+from spawn.core.exceptions import FilesystemError
+from spawn.generators.project_files import has_dependency, read_pyproject
 from spawn.utils.console import console
 from spawn.utils.theme import BORDER_COLOR
 
@@ -94,6 +96,14 @@ class ProjectHealthChecker:
 
     def __init__(self, project_path: Path | None = None):
         self.project_path = project_path or Path.cwd()
+
+    def _pyproject(self) -> tuple[dict, dict]:
+        try:
+            data = read_pyproject(self.project_path)
+        except (OSError, ValueError, FilesystemError):
+            return {}, {}
+        tools = data.get("tool")
+        return data, tools if isinstance(tools, dict) else {}
 
     # ------------------------------------------------------------------
     # Documentation Checks
@@ -211,7 +221,6 @@ class ProjectHealthChecker:
         )
 
     def check_pytest_configured(self) -> HealthCheck:
-        pyproject = self.project_path / "pyproject.toml"
         pytest_ini = self.project_path / "pytest.ini"
         setup_cfg = self.project_path / "setup.cfg"
 
@@ -228,15 +237,12 @@ class ProjectHealthChecker:
             except (OSError, ValueError):
                 pass
 
-        if not ok and pyproject.exists():
-            try:
-                content = pyproject.read_text(encoding="utf-8")
-                if "[tool.pytest" in content:
-                    ok, location = True, "pyproject.toml [tool.pytest]"
-                elif "pytest>=" in content or '"pytest"' in content:
-                    ok, location = True, "pyproject.toml (dependency)"
-            except (OSError, ValueError):
-                pass
+        if not ok:
+            data, tools = self._pyproject()
+            if isinstance(tools.get("pytest"), dict):
+                ok, location = True, "pyproject.toml [tool.pytest]"
+            elif has_dependency(data, "pytest", include_optional=True):
+                ok, location = True, "pyproject.toml (dependency)"
 
         msg = f"Pytest configured in {location}" if ok else "Pytest not configured"
         return HealthCheck(
@@ -283,7 +289,6 @@ class ProjectHealthChecker:
     # ------------------------------------------------------------------
 
     def check_ruff_configured(self) -> HealthCheck:
-        pyproject = self.project_path / "pyproject.toml"
         ruff_toml = self.project_path / "ruff.toml"
         ruff_toml_alt = self.project_path / ".ruff.toml"
 
@@ -294,15 +299,12 @@ class ProjectHealthChecker:
             ok, location = True, "ruff.toml"
         elif ruff_toml_alt.exists():
             ok, location = True, ".ruff.toml"
-        elif pyproject.exists():
-            try:
-                content = pyproject.read_text(encoding="utf-8")
-                if "[tool.ruff]" in content:
-                    ok, location = True, "pyproject.toml [tool.ruff]"
-                elif "ruff>=" in content or '"ruff"' in content:
-                    ok, location = True, "pyproject.toml (dependency)"
-            except (OSError, ValueError):
-                pass
+        else:
+            data, tools = self._pyproject()
+            if isinstance(tools.get("ruff"), dict):
+                ok, location = True, "pyproject.toml [tool.ruff]"
+            elif has_dependency(data, "ruff", include_optional=True):
+                ok, location = True, "pyproject.toml (dependency)"
 
         msg = f"Ruff configured in {location}" if ok else "Ruff not configured"
         return HealthCheck(
@@ -311,7 +313,6 @@ class ProjectHealthChecker:
 
     def check_type_checker_configured(self) -> HealthCheck:
         """Check for mypy or pyright configuration."""
-        pyproject = self.project_path / "pyproject.toml"
         mypy_ini = self.project_path / "mypy.ini"
         pyright_cfg = self.project_path / "pyrightconfig.json"
 
@@ -322,15 +323,12 @@ class ProjectHealthChecker:
             ok, location = True, "mypy.ini"
         elif pyright_cfg.exists():
             ok, location = True, "pyrightconfig.json"
-        elif pyproject.exists():
-            try:
-                content = pyproject.read_text(encoding="utf-8")
-                if "[tool.mypy]" in content:
-                    ok, location = True, "pyproject.toml [tool.mypy]"
-                elif "[tool.pyright]" in content:
-                    ok, location = True, "pyproject.toml [tool.pyright]"
-            except (OSError, ValueError):
-                pass
+        else:
+            _, tools = self._pyproject()
+            if isinstance(tools.get("mypy"), dict):
+                ok, location = True, "pyproject.toml [tool.mypy]"
+            elif isinstance(tools.get("pyright"), dict):
+                ok, location = True, "pyproject.toml [tool.pyright]"
 
         msg = (
             f"Type checking configured ({location})"

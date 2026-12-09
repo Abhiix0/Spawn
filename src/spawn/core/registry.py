@@ -8,7 +8,7 @@ from spawn.templates.backend_api import BackendAPITemplate
 from spawn.templates.base import BaseTemplate
 from spawn.templates.chatbot import ChatbotTemplate
 from spawn.templates.cli_application import CLITemplate
-from spawn.templates.data_project import DataProjectTemplate
+from spawn.templates.data_project import DATA_TYPE_LABELS, DataProjectTemplate
 from spawn.templates.mcp_server import MCPServerTemplate
 from spawn.templates.rag import RAGTemplate
 
@@ -145,12 +145,7 @@ TEMPLATES: dict[str, TemplateMetadata] = {
             "pre-commit",
             "mypy",
         ],
-        available_data_types=[
-            "Data Analysis",
-            "Dashboard",
-            "ETL Pipeline",
-            "Machine Learning",
-        ],
+        available_data_types=list(DATA_TYPE_LABELS),
     ),
     "mcp": TemplateMetadata(
         slug="mcp",
@@ -196,7 +191,7 @@ def instantiate_template(config: ProjectConfig) -> BaseTemplate | None:
     # Forward framework and extras only when the constructor accepts them.
     # Introspecting the signature avoids coupling the registry to each
     # template class individually.
-    params = set(inspect.signature(cls.__init__).parameters)
+    params = inspect.signature(cls).parameters
 
     kwargs: dict = {}
     if "framework" in params:

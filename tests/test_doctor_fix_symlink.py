@@ -10,14 +10,17 @@ Covers:
 
 from __future__ import annotations
 
+import errno
 import os
+import struct
+import subprocess
 import sys
 
 import pytest
 
 from spawn.core.exceptions import FilesystemError
+from spawn.generators.project_files import add_ruff_config
 from spawn.utils.doctor_fix import _safe_write_path
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -51,6 +54,106 @@ def test_safe_write_path_nested_normal(tmp_path):
     """A nested path with no symlinks is accepted."""
     result = _safe_write_path(tmp_path, ".github/workflows/ci.yml")
     assert result.is_relative_to(tmp_path.resolve())
+
+
+@pytest.mark.parametrize("inside", [False, True])
+def test_config_fix_refuses_symlinks(tmp_path, inside):
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = (root if inside else tmp_path) / "real.toml"
+    original = b"[project]\nname = 'demo'\n"
+    target.write_bytes(original)
+    link = root / "pyproject.toml"
+    _make_symlink(link, target)
+
+    with pytest.raises(FilesystemError, match="regular file"):
+        add_ruff_config(root)
+    assert target.read_bytes() == original
+    assert link.is_symlink()
+
+
+def test_config_fix_refuses_hard_links(tmp_path):
+    target = tmp_path / "other.toml"
+    original = b"[project]\nname = 'demo'\n"
+    target.write_bytes(original)
+    os.link(target, tmp_path / "pyproject.toml")
+
+    with pytest.raises(FilesystemError, match="hard links"):
+        add_ruff_config(tmp_path)
+    assert target.read_bytes() == original
+    assert os.path.samefile(target, tmp_path / "pyproject.toml")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows ACL test")
+def test_config_fix_preserves_a_protected_windows_acl(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    command = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+    env = {**os.environ, "SPAWN_TEST_MANIFEST": str(manifest)}
+    get_acl = "(Get-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST).Sddl"
+    protect_acl = (
+        "$ErrorActionPreference = 'Stop'\n"
+        "$acl = Get-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST\n"
+        "$acl.SetAccessRuleProtection($true, $true)\n"
+        "Set-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST -AclObject $acl\n"
+        f"{get_acl}"
+    )
+    before = subprocess.check_output([*command, protect_acl], env=env, timeout=30)
+
+    with pytest.raises(FilesystemError, match="Cannot preserve.*Windows permissions"):
+        add_ruff_config(tmp_path)
+
+    assert subprocess.check_output([*command, get_acl], env=env, timeout=30) == before
+    assert manifest.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="POSIX ACL xattr test")
+def test_config_fix_preserves_a_named_posix_acl(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    # ACL version 2 with a named user entry, followed by the mask and other.
+    entries = [(1, 6, -1), (2, 4, 12345), (4, 4, -1), (16, 4, -1), (32, 0, -1)]
+    acl = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHi", *entry) for entry in entries
+    )
+    attribute = "system.posix_acl_access"
+    try:
+        os.setxattr(manifest, attribute, acl)
+    except OSError as exc:
+        if exc.errno == errno.ENOTSUP:
+            pytest.skip("Fixture filesystem does not support POSIX ACLs")
+        raise
+    before = os.getxattr(manifest, attribute)
+
+    with pytest.raises(FilesystemError, match="Cannot preserve.*permissions"):
+        add_ruff_config(tmp_path)
+
+    assert os.getxattr(manifest, attribute) == before
+    assert manifest.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows junction test")
+def test_config_fix_refuses_junction_at_manifest_path(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    target = tmp_path / "outside"
+    target.mkdir()
+    manifest = root / "pyproject.toml"
+    created = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(manifest), str(target)],
+        capture_output=True,
+    )
+    if created.returncode:
+        pytest.skip("Windows runner could not create a junction")
+
+    with pytest.raises(FilesystemError, match="reparse points"):
+        add_ruff_config(root)
+    assert manifest.is_junction()
+    assert list(target.iterdir()) == []
 
 
 # ---------------------------------------------------------------------------

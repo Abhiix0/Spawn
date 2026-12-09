@@ -13,7 +13,7 @@ evidence captures.
 | `contract.package` | Distribution name, version, and Python requirement. |
 | `contract.commands` | Root invocation and supported commands, sorted by ID. Each entry has usage, ordered arguments and options sorted by ID. Option flags include aliases and secondary boolean flags. |
 | `contract.templates` | Template IDs and registry lists, including framework-specific providers, CLI types, data types and extras. Custom is a separate interactive entry. |
-| `contract.exitCodes` | Numerically sorted exit codes and their meanings, including diagnostics semantics when Diagnose is available. |
+| `contract.exitCodes` | Numerically sorted exit codes and meanings. Diagnose exit 9 represents a partial report even without `--fail-on`. Exit 8 requires a matching finding in a complete report. |
 | `contract.documentation` | Logical identifiers mapped to tagged Markdown paths and optional GitHub heading fragments. |
 | `contract.releaseReferences` | Upstream repository and PyPI project identity. |
 | `provenance` | Either `source-only`, or `tagged-wheel` with the tag, peeled commit, wheel filename, and SHA-256. |
@@ -57,8 +57,10 @@ manifests immutable.
 
    The exporter reads local inputs only. It verifies the passed digest,
    the tag and HEAD against the supplied commit, completeness of the
-   package file list, and matching package bytes across Git, the wheel
-   and the installed distribution. It also checks package metadata.
+   package file list, and matching package bytes across Git, the wheel,
+   and the installed distribution. For wheel resources included through
+   Hatch's `force-include` mapping, it compares the bytes against the mapped
+   file in the tagged source. It also checks package metadata.
    `tagged-wheel` describes that local evidence. The invoking consumer
    owns upstream release verification and must supply the independently
    obtained PyPI digest. A locally built rehearsal wheel cannot establish

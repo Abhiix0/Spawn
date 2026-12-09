@@ -63,7 +63,7 @@ def test_backend_api_no_extras_excludes_optional_deps():
     assert "ruff" not in deps
     assert "pytest" not in deps
     assert "httpx" not in deps
-    assert template.get_dev_dependencies() == []
+    assert template.get_dev_dependencies() == ["pytest", "httpx"]
 
 
 def test_backend_api_readme_content_contains_project_name():
