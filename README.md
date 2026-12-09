@@ -145,7 +145,7 @@ Running `spawn` with no arguments shows the banner, the installed version, and t
 
 ```
 SPAWN — scaffold your next project
-v1.3.0
+v1.3.1
 
 Commands
   create    Scaffold a new project
@@ -795,10 +795,10 @@ spawn doctor --fix --license mit
 
 ```bash
 spawn version
-# → Spawn v1.3.0
+# → Spawn v1.3.1
 
 spawn --version
-# → Spawn v1.3.0
+# → Spawn v1.3.1
 ```
 
 ### `spawn onboard`

@@ -1,4 +1,5 @@
 import datetime
+import errno
 import os
 import re
 import stat
@@ -104,6 +105,50 @@ def _replace_manifest(
         _stage_manifest(path, root_info, original, initial, candidate, None)
 
 
+def _windows_file_security(path: Path) -> bytes:
+    from ctypes import (
+        POINTER,
+        WinDLL,
+        WinError,
+        byref,
+        create_string_buffer,
+        get_last_error,
+    )
+    from ctypes.wintypes import BOOL, DWORD, LPCWSTR, LPVOID
+
+    get_security = WinDLL("advapi32", use_last_error=True).GetFileSecurityW
+    get_security.argtypes = (LPCWSTR, DWORD, LPVOID, DWORD, POINTER(DWORD))
+    get_security.restype = BOOL
+    # OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+    security_information = 0x00000007
+    size = DWORD()
+    get_security(str(path), security_information, None, 0, byref(size))
+    error = get_last_error()
+    if error != 122 or not size.value:  # ERROR_INSUFFICIENT_BUFFER
+        raise WinError(error)
+    descriptor = create_string_buffer(size.value)
+    if not get_security(
+        str(path), security_information, descriptor, size.value, byref(size)
+    ):
+        raise WinError(get_last_error())
+    return descriptor.raw[: size.value]
+
+
+def _file_security(path: Path, dir_fd: int | None) -> bytes | None:
+    if os.name == "nt":
+        return _windows_file_security(path)
+    if not hasattr(os, "getxattr"):
+        return None
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags, dir_fd=dir_fd), "rb") as file:
+        try:
+            return os.getxattr(file.fileno(), "system.posix_acl_access")
+        except OSError as exc:
+            if exc.errno in (errno.ENODATA, errno.ENOTSUP):
+                return None
+            raise
+
+
 def _stage_manifest(
     path: Path,
     root_info: os.stat_result,
@@ -133,6 +178,11 @@ def _stage_manifest(
             _verify_manifest_parent(root, root_info)
             if (metadata.st_uid, metadata.st_gid) != (initial.st_uid, initial.st_gid):
                 raise FilesystemError("Cannot preserve pyproject.toml ownership.")
+            expected_security = _file_security(target, dir_fd)
+            if os.name == "nt" and expected_security != _file_security(staging, dir_fd):
+                raise FilesystemError(
+                    "Cannot preserve pyproject.toml Windows permissions. Edit the file manually."
+                )
             file.write(candidate)
             file.flush()
             if dir_fd is not None:
@@ -151,6 +201,14 @@ def _stage_manifest(
         if current != original or not _same_file_state(initial, current_stat):
             raise FilesystemError(
                 "pyproject.toml changed during the update. Run Doctor again."
+            )
+        if _file_security(target, dir_fd) != expected_security:
+            raise FilesystemError(
+                "pyproject.toml permissions changed during the update. Run Doctor again."
+            )
+        if _file_security(staging, dir_fd) != expected_security:
+            raise FilesystemError(
+                "Cannot preserve pyproject.toml permissions. Edit the file manually."
             )
         _verify_manifest_parent(root, root_info)
         os.replace(staging, target, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)

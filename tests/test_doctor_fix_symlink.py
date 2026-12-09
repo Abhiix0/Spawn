@@ -10,7 +10,9 @@ Covers:
 
 from __future__ import annotations
 
+import errno
 import os
+import struct
 import subprocess
 import sys
 
@@ -19,7 +21,6 @@ import pytest
 from spawn.core.exceptions import FilesystemError
 from spawn.generators.project_files import add_ruff_config
 from spawn.utils.doctor_fix import _safe_write_path
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -81,6 +82,58 @@ def test_config_fix_refuses_hard_links(tmp_path):
         add_ruff_config(tmp_path)
     assert target.read_bytes() == original
     assert os.path.samefile(target, tmp_path / "pyproject.toml")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows ACL test")
+def test_config_fix_preserves_a_protected_windows_acl(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    command = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+    env = {**os.environ, "SPAWN_TEST_MANIFEST": str(manifest)}
+    get_acl = "(Get-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST).Sddl"
+    protect_acl = (
+        "$ErrorActionPreference = 'Stop'\n"
+        "$acl = Get-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST\n"
+        "$acl.SetAccessRuleProtection($true, $true)\n"
+        "Set-Acl -LiteralPath $env:SPAWN_TEST_MANIFEST -AclObject $acl\n"
+        f"{get_acl}"
+    )
+    before = subprocess.check_output([*command, protect_acl], env=env, timeout=30)
+
+    with pytest.raises(FilesystemError, match="Cannot preserve.*Windows permissions"):
+        add_ruff_config(tmp_path)
+
+    assert subprocess.check_output([*command, get_acl], env=env, timeout=30) == before
+    assert manifest.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [manifest]
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="POSIX ACL xattr test")
+def test_config_fix_preserves_a_named_posix_acl(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    original = b"[project]\nname = 'demo'\n"
+    manifest.write_bytes(original)
+    # ACL version 2 with a named user entry, followed by the mask and other.
+    entries = [(1, 6, -1), (2, 4, 12345), (4, 4, -1), (16, 4, -1), (32, 0, -1)]
+    acl = struct.pack("<I", 2) + b"".join(
+        struct.pack("<HHi", *entry) for entry in entries
+    )
+    attribute = "system.posix_acl_access"
+    try:
+        os.setxattr(manifest, attribute, acl)
+    except OSError as exc:
+        if exc.errno == errno.ENOTSUP:
+            pytest.skip("Fixture filesystem does not support POSIX ACLs")
+        raise
+    before = os.getxattr(manifest, attribute)
+
+    with pytest.raises(FilesystemError, match="Cannot preserve.*permissions"):
+        add_ruff_config(tmp_path)
+
+    assert os.getxattr(manifest, attribute) == before
+    assert manifest.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [manifest]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows junction test")

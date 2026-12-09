@@ -3,6 +3,22 @@
 All notable changes to Spawn are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## v1.3.1
+
+### Fixed
+
+- Validate Doctor TOML edits before replacement and preserve existing settings,
+  comments, newline bytes and supported file permissions. Leave changes that
+  require rewriting user configuration for manual editing.
+- Limit automatic Python tooling fixes to repositories with readable, valid
+  Python project metadata. Keep language-neutral maintenance available.
+- Generate a dependency manifest and document pip setup with `create --no-uv`.
+  Include pytest when the generated tests need it.
+- Validate project names and explicit template options before generating files.
+  Accept documented data slugs alongside legacy display labels.
+- Clarify Diagnose report completeness, discovery coverage, and exit codes.
+  Include a link to the rule documentation and bundle the catalog in the wheel.
+
 ## v1.3.0
 
 ### Added

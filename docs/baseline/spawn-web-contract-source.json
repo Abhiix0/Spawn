@@ -547,7 +547,7 @@
       },
       "release-notes": {
         "anchor": null,
-        "path": "docs/release-notes/v1.3.0.md"
+        "path": "docs/release-notes/v1.3.1.md"
       },
       "safe-discovery": {
         "anchor": null,
@@ -619,7 +619,7 @@
     "package": {
       "name": "spawnio",
       "requiresPython": ">=3.12",
-      "version": "1.3.0"
+      "version": "1.3.1"
     },
     "releaseReferences": {
       "pypiProject": "https://pypi.org/project/spawnio/",

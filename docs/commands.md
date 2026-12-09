@@ -503,7 +503,7 @@ spawn doctor --fix --license mit
 
 - Automatic Python fixes require a readable, valid `pyproject.toml` with a named `[project]` table. This includes mixed-language repositories with that metadata. Python test scaffolding, CI, Ruff hooks, agent setup instructions, and the Python `.gitignore` are left for manual setup in other repositories. README, changelog, Git initialization, and an explicitly requested license remain available.
 - Doctor preserves existing tool settings, comments, and line endings. New content follows the last newline convention in the file, defaulting to LF. If adding a section requires editing an inline table or other existing configuration, Doctor lists it under manual actions.
-- For TOML updates, Doctor stages and validates the append before replacing the file. It rejects linked or unsupported manifest targets and checks for concurrent changes before replacement. Filesystem replacement cannot exclude every change made by an external writer in the final interval before the replacement.
+- For TOML updates, Doctor stages and validates the append before replacing the file. It rejects linked or unsupported targets. If the staged file cannot preserve the original ownership or access permissions, including Windows discretionary ACLs and Linux POSIX ACLs, Doctor leaves the update for manual editing. It checks for concurrent changes before replacement. Filesystem replacement cannot exclude every change made by an external writer in the final interval before the replacement.
 - Doctor prints commands such as `uv add --dev ...` after applying relevant fixes. You run those commands separately to install packages.
 
 **All checks**

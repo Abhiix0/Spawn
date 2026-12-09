@@ -119,9 +119,10 @@ def _doctor(path):
 
 
 def test_doctor_on_generated_project(archetype):
-    _, root = archetype
-    # Bare offline archetypes lack git repo, CI, etc. and score < 50% (Needs Attention -> exit 1)
-    assert _doctor(root) == 1
+    archetype_id, root = archetype
+    # Blueprints now declare their Python dependencies even without uv.
+    # The custom tree retains the exact user-supplied structure.
+    assert _doctor(root) == (1 if archetype_id == "custom" else 0)
 
 
 def test_doctor_on_static_fixtures():

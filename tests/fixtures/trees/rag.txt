@@ -5,7 +5,9 @@ AGENTS.md
 CHANGELOG.md
 LICENSE
 README.md
+chroma_db/.gitkeep
 data/sample_knowledge.md
+pyproject.toml
 src/__init__.py
 src/config/__init__.py
 src/config/settings.py

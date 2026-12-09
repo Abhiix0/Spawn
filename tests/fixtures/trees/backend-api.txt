@@ -12,5 +12,6 @@ app/api/routes/health.py
 app/core/__init__.py
 app/core/config.py
 app/main.py
+pyproject.toml
 tests/__init__.py
 tests/test_health.py
