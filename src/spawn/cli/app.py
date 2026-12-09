@@ -8,10 +8,11 @@ from rich.markup import escape
 from rich.prompt import Confirm, Prompt
 
 from spawn import __version__
+from spawn.cli.errors import UNEXPECTED_EXIT_CODE, fail, report_unexpected
 from spawn.cli.noninteractive import build_config_from_args, build_config_from_file
 from spawn.cli.prompts import get_project_config
-from spawn.cli.errors import UNEXPECTED_EXIT_CODE, fail, report_unexpected
 from spawn.core.exceptions import InvalidInputError, SpawnError
+from spawn.core.models import ProjectConfig
 from spawn.core.registry import TEMPLATES, instantiate_template
 from spawn.generators.pipeline import generate_project
 from spawn.github.exceptions import GitHubPublishError
@@ -62,6 +63,68 @@ def main_callback(
 def _given_on_command_line(ctx: typer.Context, param: str) -> bool:
     source = ctx.get_parameter_source(param)
     return getattr(source, "name", None) == "COMMANDLINE"
+
+
+def _select_create_config(
+    ctx: typer.Context,
+    *,
+    config_file: str | None,
+    name: str | None,
+    template: str | None,
+    framework: str | None,
+    provider: str | None,
+    cli_type: str | None,
+    data_type: str | None,
+    extras: str | None,
+    git: bool,
+    uv: bool,
+    claude_md: bool,
+    license_kind: str,
+) -> tuple[ProjectConfig, bool]:
+    if config_file is not None:
+        config = build_config_from_file(
+            Path(config_file), use_claude_md=claude_md, license_kind=license_kind
+        )
+        for param, value in (("git", git), ("uv", uv)):
+            if not value and _given_on_command_line(ctx, param):
+                console.print(
+                    f"[yellow]--no-{param} ignored: --config takes precedence[/yellow]"
+                )
+        return config, True
+
+    if name is not None:
+        if template is None:
+            raise InvalidInputError(
+                "--template is required when using --name without --config."
+            )
+        extras_list = [
+            item.strip() for item in (extras or "").split(",") if item.strip()
+        ]
+        config = build_config_from_args(
+            name=name,
+            template=template,
+            framework=framework,
+            provider=provider,
+            cli_type=cli_type,
+            data_type=data_type,
+            extras=extras_list,
+            use_git=git,
+            use_uv=uv,
+            use_claude_md=claude_md,
+            license=license_kind,
+        )
+        return config, True
+
+    if any(
+        value is not None
+        for value in (framework, provider, cli_type, data_type, extras)
+    ):
+        raise InvalidInputError(
+            "Use --name with --template, or set template options in a JSON --config file."
+        )
+    if _given_on_command_line(ctx, "uv"):
+        return get_project_config(use_uv=uv), False
+    return get_project_config(), False
 
 
 def _display_info(config) -> tuple[str, list[str]] | None:
@@ -139,74 +202,24 @@ def create(
     ),
 ) -> None:
     try:
-        non_interactive = config_file is not None or name is not None
-
-        if non_interactive:
-            try:
-                if config_file is not None:
-                    config = build_config_from_file(
-                        Path(config_file),
-                        use_claude_md=claude_md,
-                        license_kind=license_kind,
-                    )
-                else:
-                    if template is None:
-                        raise InvalidInputError(
-                            "--template is required when using --name without --config."
-                        )
-                    extras_list = (
-                        [e.strip() for e in extras.split(",") if e.strip()]
-                        if extras
-                        else []
-                    )
-                    config = build_config_from_args(
-                        name=name,
-                        template=template,
-                        framework=framework,
-                        provider=provider,
-                        cli_type=cli_type,
-                        data_type=data_type,
-                        extras=extras_list,
-                        use_git=git,
-                        use_uv=uv,
-                        use_claude_md=claude_md,
-                        license=license_kind,
-                    )
-
-            except SpawnError as e:
-                fail(e)
-
-            if config_file is not None:
-                for param, value, flag in (
-                    ("git", git, "--no-git"),
-                    ("uv", uv, "--no-uv"),
-                ):
-                    if not value and _given_on_command_line(ctx, param):
-                        console.print(
-                            f"[yellow]{flag} ignored: --config takes precedence[/yellow]"
-                        )
-        else:
-            try:
-                if any(
-                    value is not None
-                    for value in (
-                        framework,
-                        provider,
-                        cli_type,
-                        data_type,
-                        extras,
-                    )
-                ):
-                    raise InvalidInputError(
-                        "Use --name with --template, or set template options in a JSON --config file."
-                    )
-                config = (
-                    get_project_config(use_uv=uv)
-                    if _given_on_command_line(ctx, "uv")
-                    else get_project_config()
-                )
-            except SpawnError as e:
-                fail(e)
+        try:
+            config, non_interactive = _select_create_config(
+                ctx,
+                config_file=config_file,
+                name=name,
+                template=template,
+                framework=framework,
+                provider=provider,
+                cli_type=cli_type,
+                data_type=data_type,
+                extras=extras,
+                git=git,
+                uv=uv,
+                claude_md=claude_md,
+                license_kind=license_kind,
+            )
+        except SpawnError as e:
+            fail(e)
 
         if dry_run:
             console.print("[green]✓ Config valid[/green]")

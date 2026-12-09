@@ -109,20 +109,73 @@ def test_no_uv_only_precommit_has_no_warning(offline):
     assert "Skipped without uv" not in result.output
 
 
-def test_interactive_no_uv_passes_the_explicit_choice_to_creation(offline):
-    args = ["create", "--no-uv", "--yes"]
+@pytest.mark.parametrize(
+    ("flags", "uses_uv"), [(["--no-uv"], False), (["--uv"], True), ([], True)]
+)
+def test_interactive_uv_selection_reaches_creation(offline, flags, uses_uv):
+    args = ["create", "--yes", *flags]
     with (
         patch("spawn.cli.prompts.typer.prompt", return_value="demo"),
-        patch("spawn.cli.prompts._select", side_effect=["MCP Server", "None"]),
-        patch("spawn.cli.prompts._multiselect", return_value=[]),
+        patch("spawn.cli.prompts.questionary.select") as select,
+        patch("spawn.cli.prompts.questionary.checkbox") as checkbox,
         patch("spawn.cli.prompts.typer.confirm", return_value=False),
         patch("spawn.cli.prompts.Confirm.ask", return_value=False),
     ):
+        select.return_value.ask.side_effect = ["MCP Server", "None"]
+        checkbox.return_value.ask.return_value = []
         result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
     assert Path("demo/pyproject.toml").is_file()
+    assert select.return_value.ask.call_count == 2
+    checkbox.return_value.ask.assert_called_once_with(kbi_msg="")
+    assert (
+        json.loads(Path("demo/.spawn/meta.json").read_text(encoding="utf-8"))["uv"]
+        is uses_uv
+    )
+    if uses_uv:
+        offline["initialize_uv"].assert_called_once()
+        assert offline["install_packages"].called
+    else:
+        offline["initialize_uv"].assert_not_called()
+        offline["install_packages"].assert_not_called()
+
+
+@pytest.mark.parametrize("cancel_at", ["select", "checkbox"])
+def test_interactive_prompt_cancellation_writes_nothing(offline, cancel_at):
+    with (
+        patch("spawn.cli.prompts.typer.prompt", return_value="demo"),
+        patch("spawn.cli.prompts.questionary.select") as select,
+        patch("spawn.cli.prompts.questionary.checkbox") as checkbox,
+    ):
+        select.return_value.ask.return_value = (
+            None if cancel_at == "select" else "MCP Server"
+        )
+        checkbox.return_value.ask.return_value = None
+        result = runner.invoke(app, ["create", "--no-uv"])
+
+    assert result.exit_code == 130, result.output
+    assert "Cancelled." in result.output
+    assert not Path("demo").exists()
     offline["initialize_uv"].assert_not_called()
-    offline["install_packages"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--framework", "fastapi"),
+        ("--provider", "openai"),
+        ("--cli-type", "utility"),
+        ("--data-type", "data-analysis"),
+        ("--extras", "pytest"),
+    ],
+)
+def test_interactive_template_options_are_rejected_before_prompting(flag, value):
+    with patch("spawn.cli.app.get_project_config") as prompt:
+        result = runner.invoke(app, ["create", flag, value, "--dry-run"])
+
+    assert result.exit_code == 1, result.output
+    assert "Use --name with --template" in _flat(result.output)
+    prompt.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -284,7 +337,7 @@ def test_interactive_dry_run_writes_nothing(
     assert list(tmp_path.iterdir()) == []
     assert result.exit_code == 0, result.output
     assert "Config valid" in result.output
-    mock_get.assert_called_once()
+    mock_get.assert_called_once_with()
     mock_generate.assert_not_called()
 
 

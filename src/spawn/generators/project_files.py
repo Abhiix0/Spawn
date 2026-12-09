@@ -346,40 +346,40 @@ def declares_dependency(project_path: Path, name: str) -> bool:
     return has_dependency(data, name)
 
 
-def has_dependency(data: dict, name: str) -> bool:
-
-    requirements: list[str] = []
+def has_dependency(data: dict, name: str, *, include_optional: bool = False) -> bool:
+    """Find a declared requirement, optionally including extras not installed by default."""
+    sources = []
     project = data.get("project")
     if isinstance(project, dict):
-        deps = project.get("dependencies")
-        if isinstance(deps, list):
-            for item in deps:
-                if isinstance(item, str):
-                    requirements.append(item)
+        sources.append(project.get("dependencies"))
+        optional = project.get("optional-dependencies")
+        if include_optional and isinstance(optional, dict):
+            sources.extend(optional.values())
 
     dep_groups = data.get("dependency-groups")
     if isinstance(dep_groups, dict):
-        for group in dep_groups.values():
-            if isinstance(group, list):
-                for item in group:
-                    if isinstance(item, str):
-                        requirements.append(item)
+        sources.extend(dep_groups.values())
 
     tool = data.get("tool")
     if isinstance(tool, dict):
         uv = tool.get("uv")
         if isinstance(uv, dict):
-            uv_dev = uv.get("dev-dependencies")
-            if isinstance(uv_dev, list):
-                for item in uv_dev:
-                    if isinstance(item, str):
-                        requirements.append(item)
+            sources.append(uv.get("dev-dependencies"))
 
     target = name.lower()
-    for req in requirements:
-        match = re.match(r"[A-Za-z0-9_.-]+", req)
-        if match and match.group(0).lower() == target:
-            return True
+    for group in sources:
+        if not isinstance(group, list):
+            continue
+        for req in group:
+            if not isinstance(req, str):
+                continue
+            match = re.match(
+                r"([A-Za-z0-9_.-]+)\s*(?:\[[^\]]*\]\s*)?"
+                r"(?=$|(?:===|==|~=|!=|<=|>=|<|>|[@;(])\s*[^\s<>=!~])",
+                req.strip(),
+            )
+            if match and match.group(1).lower() == target:
+                return True
     return False
 
 

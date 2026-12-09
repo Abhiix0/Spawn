@@ -241,7 +241,7 @@ class ProjectHealthChecker:
             data, tools = self._pyproject()
             if isinstance(tools.get("pytest"), dict):
                 ok, location = True, "pyproject.toml [tool.pytest]"
-            elif has_dependency(data, "pytest"):
+            elif has_dependency(data, "pytest", include_optional=True):
                 ok, location = True, "pyproject.toml (dependency)"
 
         msg = f"Pytest configured in {location}" if ok else "Pytest not configured"
@@ -303,7 +303,7 @@ class ProjectHealthChecker:
             data, tools = self._pyproject()
             if isinstance(tools.get("ruff"), dict):
                 ok, location = True, "pyproject.toml [tool.ruff]"
-            elif has_dependency(data, "ruff"):
+            elif has_dependency(data, "ruff", include_optional=True):
                 ok, location = True, "pyproject.toml (dependency)"
 
         msg = f"Ruff configured in {location}" if ok else "Ruff not configured"

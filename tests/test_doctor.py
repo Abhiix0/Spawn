@@ -9,6 +9,7 @@ from spawn.utils.doctor import (
     HealthCheck,
     ProjectHealthChecker,
 )
+from spawn.utils.doctor_fix import plan_fixes
 
 
 @pytest.fixture
@@ -16,6 +17,65 @@ def temp_project_dir():
     """Create a temporary directory for testing."""
     with tempfile.TemporaryDirectory() as tmpdir:
         yield Path(tmpdir)
+
+
+@pytest.mark.parametrize(
+    "manifest_sections",
+    [
+        'dependencies = ["pytest>=8.0", "ruff>=0.11"]',
+        '[project.optional-dependencies]\ndev = ["pytest>=8.0", "ruff>=0.11"]',
+        """[project.optional-dependencies]
+tests = ["PyTest[testing]>=8.0,<10", false]
+lint = ["RUFF>=0.11", { invalid = "ruff" }]
+ignored = "pytest"
+""",
+        '[dependency-groups]\ndev = ["pytest>=8.0", "ruff>=0.11"]',
+        '[tool.uv]\ndev-dependencies = ["pytest>=8.0", "ruff>=0.11"]',
+    ],
+    ids=["runtime", "optional-dev", "optional-multiple", "groups", "legacy-uv"],
+)
+def test_declared_tools_count_toward_health_and_need_no_fix(
+    tmp_path, manifest_sections
+):
+    manifest = tmp_path / "pyproject.toml"
+    project = '[project]\nname = "example"\nversion = "0.1.0"\n'
+    manifest.write_text(project, encoding="utf-8")
+    checker = ProjectHealthChecker(tmp_path)
+    original_score, original_total = checker.calculate_score(checker.run_all_checks())
+    manifest.write_text(project + manifest_sections, encoding="utf-8")
+
+    checks = checker.run_all_checks()
+    tooling = [check for check in checks if check.name in {"Pytest", "Ruff"}]
+    assert len(tooling) == 2
+    for check in tooling:
+        assert check.passed
+        assert "pyproject.toml (dependency)" in check.message
+        assert "installed" not in check.message.lower()
+    assert checker.calculate_score(checks) == (original_score + 20, original_total)
+    assert all(
+        "Pytest" not in recommendation and "Ruff" not in recommendation
+        for recommendation in checker.generate_recommendations(checks)
+    )
+    actions, _ = plan_fixes(tmp_path, checks)
+    assert {action.check for action in actions}.isdisjoint({"Pytest", "Ruff"})
+
+
+def test_optional_dependencies_ignore_invalid_and_similarly_named_tools(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        """[project]
+name = "example"
+version = "0.1.0"
+[project.optional-dependencies]
+test = ["pytest-cov>=5", "pytest is not a requirement", "pytest[", 3]
+lint = ["ruff-lsp", "ruff ???", "ruff>=", { name = "ruff" }]
+invalid_test = "pytest"
+invalid_lint = { requirements = ["ruff"] }
+""",
+        encoding="utf-8",
+    )
+    checker = ProjectHealthChecker(tmp_path)
+    assert not checker.check_pytest_configured().passed
+    assert not checker.check_ruff_configured().passed
 
 
 @pytest.fixture

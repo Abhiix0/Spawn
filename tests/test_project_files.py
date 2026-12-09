@@ -354,6 +354,18 @@ def test_write_ci_workflow_no_dependencies(tmp_path):
     assert "uv run pytest" not in content
 
 
+def test_write_ci_workflow_leaves_optional_tools_to_explicit_installation(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '[project.optional-dependencies]\ndev = ["ruff", "pytest"]\n',
+        encoding="utf-8",
+    )
+
+    assert write_ci_workflow(tmp_path) is True
+    workflow = (tmp_path / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "uv run ruff" not in workflow
+    assert "uv run pytest" not in workflow
+
+
 def test_write_ci_workflow_step_selection(tmp_path):
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
