@@ -876,11 +876,16 @@ spawn diagnose . --json --fail-on warning
 ```
 
 Diagnose checks five supported Python configuration patterns and shows evidence
-for each issue it finds. A partial report can contain zero findings and still
-leave checks unresolved. With `--fail-on`, exit 8 means the requested threshold
-was met and exit 9 means analysis was incomplete and the threshold was not met.
-See the [command reference](docs/commands.md#spawn-diagnose)
-and [rule catalog](docs/diagnostics-report.md#python-checks).
+for each issue it finds. Complete analysis exits 0 by default, even with findings.
+With `--fail-on`, a matching finding in a complete report exits 8. Partial analysis
+always exits 9, even without `--fail-on`. A partial report can contain confirmed
+findings above the threshold or have zero findings while checks remain unresolved.
+Review `status`, `coverage`, and `is_clean` before interpreting a zero finding count.
+
+See the [command reference](docs/commands.md#spawn-diagnose) and the
+[rule catalog](docs/diagnostics-report.md#python-checks). Installed wheels also
+include the catalog at `spawn/diagnostics/report.md`, listed by
+`python -m pip show -f spawnio` in the installation environment.
 
 ### `spawn inspect`
 

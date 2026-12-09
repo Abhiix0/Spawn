@@ -531,7 +531,14 @@ DIAGNOSE_FINDINGS_EXIT_CODE = 8
 DIAGNOSE_PARTIAL_EXIT_CODE = 9
 
 
-@app.command(name="diagnose")
+@app.command(
+    name="diagnose",
+    epilog=(
+        "Exit 9 on partial analysis, even without --fail-on. "
+        "The installed rule catalog is spawn/diagnostics/report.md "
+        "(listed by python -m pip show -f spawnio)."
+    ),
+)
 def diagnose_command(
     path: str = typer.Argument(
         ".", metavar="PATH", help="Repository directory. Defaults to current directory."

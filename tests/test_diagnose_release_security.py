@@ -15,6 +15,30 @@ _PROJECT = '[project]\nname = "security"\n'
 _CANARY = "diagnose-release-private-canary"
 
 
+def _directory_link(link: Path, target: Path) -> None:
+    if os.name == "nt":
+        result = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True
+        )
+        if result.returncode or not link.is_junction():
+            pytest.skip("Junction creation unavailable")
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def test_explicit_root_link_uses_the_resolved_repository(tmp_path):
+    root, link = tmp_path / "repo", tmp_path / "selected"
+    root.mkdir()
+    (root / "pyproject.toml").write_text(_PROJECT, encoding="utf-8")
+    _directory_link(link, root)
+
+    runner = CliRunner()
+    canonical = runner.invoke(app, ["diagnose", str(root), "--json"])
+    selected = runner.invoke(app, ["diagnose", str(link), "--json"])
+    assert (canonical.exit_code, selected.exit_code) == (0, 0)
+    assert selected.stdout_bytes == canonical.stdout_bytes
+
+
 @pytest.mark.parametrize("flags", [[], ["--json"]])
 def test_diagnose_rejects_substituted_repository(tmp_path, monkeypatch, flags):
     root, outside = tmp_path / "repo", tmp_path / "outside"
@@ -29,15 +53,7 @@ def test_diagnose_rejects_substituted_repository(tmp_path, monkeypatch, flags):
     def substitute(*args, **kwargs):
         inventory = discover(*args, **kwargs)
         root.rename(tmp_path / "original")
-        if os.name == "nt":
-            result = subprocess.run(
-                ["cmd", "/c", "mklink", "/J", str(root), str(outside)],
-                capture_output=True,
-            )
-            if result.returncode or not root.is_junction():
-                pytest.skip("Junction creation unavailable")
-        else:
-            root.symlink_to(outside, target_is_directory=True)
+        _directory_link(root, outside)
         return inventory
 
     monkeypatch.setattr(service, "discover_repository", substitute)

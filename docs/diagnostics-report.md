@@ -1,11 +1,10 @@
-# Internal diagnostics report
+# Diagnostics report and rule catalog
 
 Diagnostics schema **1.0** describes proved static repository issues and the
 coverage of the rules that check for them. A repository issue is separate from
 an inspection finding (an observed fact) and an inspection diagnostic (analysis
 health). Diagnostics do not participate in project configuration or doctor
-scoring. The [diagnose command](commands.md#spawn-diagnose) renders this report
-as terminal text or JSON.
+scoring. `spawn diagnose` renders this report as terminal text or JSON.
 
 ## Outcomes and completeness
 
@@ -23,9 +22,45 @@ without copying exception messages. A report is **failed** when the root is
 unavailable or discovery fails fatally. It is **partial** when required
 inventory, inspection, or rule coverage is missing, including when limits
 prevent evaluation. Otherwise it is **complete**. Out-of-scope rules leave
-completeness unchanged. Completeness describes coverage. A clean report
-requires complete coverage, at least one pass, and zero findings. Empty
-registries and runs with only out-of-scope rules are unevaluated.
+completeness unchanged. `status` describes the overall result. `coverage`
+describes the state of discovery and inspection evidence, including shared
+analysis limits. Complete discovery and usable inspection evidence still
+allow unknown, failed, or skipped rules, yielding `coverage: complete` and
+`status: partial` together. `is_clean` requires `status: complete`, at least one
+pass, and zero findings. Empty registries and runs with only out-of-scope rules
+have no evaluated checks and leave `is_clean` false.
+
+| Case | `coverage` | `status` | Findings | `is_clean` |
+| --- | --- | --- | --- | --- |
+| At least one pass with no findings or unresolved rules | `complete` | `complete` | None | `true` |
+| Confirmed findings with no unresolved rules | `complete` | `complete` | Preserved | `false` |
+| Every rule is not applicable, or the registry is empty | `complete` | `complete` | None | `false` |
+| A rule abstains despite complete evidence coverage | `complete` | `partial` | None in this case | `false` |
+| A rule abstains and another rule proves a finding | `complete` | `partial` | Preserved | `false` |
+| Nonfatal inventory gap | `inventory_incomplete` | `partial` | Preserved if proved | `false` |
+| Incomplete inspection evidence | `inspection_incomplete` | `partial` | Preserved if proved | `false` |
+| A rule raises after discovery succeeds | `complete` | `partial` | Preserved from other rules | `false` |
+| Shared work or read budget exhausted | `limit_reached` | `partial` | Preserved from earlier completed rules | `false` |
+| Directory entry budget exhausted during discovery | `limit_reached` | `partial` | None | `false` |
+| Fatal discovery failure | `discovery_failed` | `failed` | None | `false` |
+| Invalid or unreadable root | `root_unavailable` | `failed` | None | `false` |
+
+## CLI exit codes
+
+Invalid arguments are rejected before analysis. A fatal root or discovery
+failure emits a generic error on stderr and no report. Complete and partial
+analysis both emit a report. For a successfully emitted report, partial status
+takes precedence over the severity threshold.
+
+| Code | Condition |
+| --- | --- |
+| `0` | Complete report with no requested severity threshold, or with no finding at or above that threshold. |
+| `2` | Invalid CLI arguments, such as `--fail-on info`. |
+| `7` | Invalid or unreadable root, or fatal discovery failure. |
+| `8` | Complete report with a warning or error at `--fail-on warning`, or an error at `--fail-on error`. |
+| `9` | Partial report, even without `--fail-on` and even if a confirmed finding meets the threshold. |
+| `10` | Unexpected internal failure, including a failure to serialize or render the report. |
+| `130` | Cancelled. |
 
 ## Findings and wire format
 
@@ -52,6 +87,10 @@ and may match for unrelated checkouts with the same name. The report omits
 absolute roots and timestamps. The decoder accepts exactly schema 1.0 and
 validates all required fields, derived values, and occurrence identities.
 Unknown versions or fields and duplicate JSON object keys are rejected.
+`outcome_counts` counts rules by outcome. `severity_counts` counts distinct
+issue occurrences by severity, so one finding outcome can contribute several
+issues. Each rule's `findings` array holds its confirmed issues. Partial reports
+retain those arrays and their counts.
 
 ## Limits and coverage
 
@@ -69,6 +108,9 @@ check the relevant inventory scope for absence claims and abstain when a
 required read is missing, undecodable, or over budget. Git and standard
 directory exclusions define the inventory scope. Skipped links inside a
 rule's relevant scope prevent absence claims there.
+An explicitly supplied root symlink or Windows junction is resolved to its
+target before discovery. Links encountered underneath the resulting root are
+skipped. The scope of the inventory is the resolved root.
 
 ## Python checks
 
@@ -94,8 +136,8 @@ conclusion, including when another declaration in that rule is understood.
 - Testpaths checks require no competing root pytest configuration and use the
   literal list from the manifest. Per-entry locations are deferred because
   schema 1.0 evidence keys are fixed per rule and there is no array-index
-  selector. Coverage for scaffolds created with `--no-uv` remains limited
-  to settings present in the generated files. Broader coverage is deferred.
+  selector. For scaffolds created with `--no-uv`, the rule still reads the
+  supported Pytest table when it is present.
 - The Makefile check covers `make -f Makefile test` from the repository root
   with a single literal recipe, optional `.PHONY: test`, and either `pytest`
   or `python -m pytest`. Variables, shell operators, extra arguments, included
@@ -111,7 +153,21 @@ conclusion, including when another declaration in that rule is understood.
   COPY, WORKDIR, EXPOSE, and JSON CMD and ENTRYPOINT instructions. Stage
   inheritance, variable USER, parser directives, and multiline syntax cause
   abstention. An omitted USER does not trigger a finding. The rule describes
-  the Dockerfile default.
+  the Dockerfile default. Framework names in dependency groups alone do not
+  establish scope for this rule.
+
+## Deferred repository intelligence
+
+- Diagnose checks the explicit flat setuptools console-script shape above.
+  Broader package layouts, backend-specific mappings, and reexports are future
+  work. Onboard already reports declarations and can confirm unique top-level
+  objects in supported root and `src` layouts, including nested projects.
+- Onboard recognizes conventional Django management, ASGI, and WSGI entry
+  points with local literal settings references. Computed or ambiguous settings
+  remain unresolved. Broader Django and packaging conventions are future work.
+- Onboard suggestions describe static evidence. A declared or candidate command
+  can still require dependencies, executables, or configuration. Runtime command
+  verification and broader development-command discovery are future work.
 
 ## Severity rubric
 

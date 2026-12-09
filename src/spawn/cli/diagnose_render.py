@@ -118,6 +118,13 @@ def render_diagnose(
     )
     if report.coverage in _COVERAGE:
         console.print(Text("  " + _COVERAGE[report.coverage], WARNING_COLOR))
+    elif partial:
+        console.print(
+            Text(
+                "  Some checks remain unresolved despite complete coverage.",
+                WARNING_COLOR,
+            )
+        )
     if not evaluated:
         console.print(
             Text(
@@ -126,6 +133,8 @@ def render_diagnose(
                 else "  No applicable checks were evaluated."
             )
         )
+    elif report.is_clean:
+        console.print(Text("  No supported problems found."))
     if verbose:
         for row in report.outcomes:
             status = row.outcome.value.replace("_", " ")
@@ -136,10 +145,9 @@ def render_diagnose(
     elif len(report.outcomes) > evaluated:
         console.print(Text("  Use --verbose for rule details.", style="dim"))
     console.print(Rule(characters="-" if ascii_only else "━", style=BORDER_COLOR))
+    summary = "Analysis incomplete." if partial else "Analysis complete."
+    if partial and findings:
+        summary += " Confirmed findings are shown."
     console.print(
-        Text(
-            ("Analysis incomplete." if partial else "Analysis complete.")
-            + " No files changed.",
-            WARNING_COLOR if partial else "",
-        )
+        Text(summary + " No files changed.", WARNING_COLOR if partial else "")
     )

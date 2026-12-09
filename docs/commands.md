@@ -44,7 +44,7 @@ Creates a new project directory, writes starter files, installs dependencies, an
 
 - **Arguments:** none. Options and defaults are in the flag table under *Non-interactive mode* (`--git`, `--uv`, `--no-claude-md`, `--license mit`).
 - **Success:** the project is created in `./<name>`, a success panel is shown, exit code 0. `--dry-run` validates and prints the resolved config, writes nothing, exit code 0.
-- **Failure:** `❌ message` is printed and the command exits non-zero (see [Exit codes](#exit-codes)). A partially written project directory is removed.
+- **Failure:** Invalid input exits 1. An existing destination or another filesystem failure exits 3. Generation attempts to clean up its own partial output and preserves existing destinations. See [Exit codes](#exit-codes).
 - **Filesystem:** writes only a new directory `./<name>`. It fails if that directory already exists (exit 3) and never modifies existing files.
 
 ### Interactive mode
@@ -449,7 +449,7 @@ In non-interactive mode or when `--yes` / `-y` is passed, the publish prompt is 
 
 ### Error cases
 
-All errors print `❌ message` in red and exit with the code for their error class; any partial directory is deleted on failure. See [Exit codes](#exit-codes) for the full table (for example: invalid input 1, usage error 2, existing destination 3, missing `git`/`uv` 4, generation error 5, Ctrl+C 130).
+Create errors use the exit code for their failure category. Generation attempts to clean up only the directory created during the run. See [Exit codes](#exit-codes) for invalid input (1), usage errors (2), destination conflicts and filesystem errors (3), toolchain errors (4), generation errors (5), and cancellation (130).
 
 ---
 
@@ -638,26 +638,35 @@ The default path is the current directory. Diagnose reports static Python
 configuration issues and the coverage of the checks it ran. Use `--verbose`
 for rule IDs and coverage reasons. Use `--no-color` for plain terminal text.
 The [rule catalog](diagnostics-report.md#python-checks) explains the evidence
-and supported configurations.
+and supported configurations. Installed wheels ship the same catalog at
+`spawn/diagnostics/report.md`. Run `python -m pip show -f spawnio` in the
+installation environment to locate it.
 
 Use `--json` for a single UTF-8 schema 1.0 object with a trailing newline.
 `--verbose` and `--no-color` leave JSON bytes unchanged. Complete analysis
 and partial analysis both emit a report. Fatal root or discovery errors leave
 stdout empty and print a generic message to stderr. Reports with zero findings
-can still be incomplete or have no applicable checks.
+can still be incomplete or have no applicable checks. `coverage: complete`
+can coexist with `status: partial` when a rule cannot reach a conclusion.
+`is_clean` requires a complete report, at least one passing rule, and zero findings.
+
+An explicitly supplied root symlink or Windows junction is resolved to the
+repository to analyze. Links encountered inside that repository are skipped,
+including links whose targets are inside the repository.
 
 By default, complete analysis exits 0 even with findings. The optional
 threshold exits 8 for complete analysis with a warning or error at
 `--fail-on warning`, or with an error at `--fail-on error`. Partial
-analysis always exits 9, including when it finds issues above the threshold.
+analysis always exits 9, even without `--fail-on`. Partial reports retain
+confirmed findings, including those at or above the requested threshold.
 
 ```bash
 status=0
 spawn diagnose . --json --fail-on warning > diagnostics.json || status=$?
 case "$status" in
-  0) echo "Analysis complete" ;;
+  0) echo "Analysis complete. Review report status and findings in diagnostics.json" ;;
   8) echo "Review findings in diagnostics.json" >&2 ;;
-  9) echo "Review incomplete coverage in diagnostics.json" >&2 ;;
+  9) echo "Review unresolved checks and any confirmed findings in diagnostics.json" >&2 ;;
   *) echo "Diagnose failed with exit $status" >&2 ;;
 esac
 exit "$status"
@@ -669,15 +678,15 @@ exit "$status"
 |---|---|
 | 0 | Success (including a valid `--dry-run`, and GitHub publishing skipped) |
 | 1 | Invalid input or config (bad name, option value, config file, unknown template; `spawn doctor` bad path/flags, or project score in 'Needs Attention' [< 50%]) |
-| 2 | CLI usage error (unknown option, reported by Click) |
+| 2 | CLI usage error (such as an unknown option or invalid option choice) |
 | 3 | Filesystem error (directory already exists, OS error while writing) |
 | 4 | Toolchain error (`git` or `uv` missing or failed) |
 | 5 | Generation / template error |
 | 6 | Publish error (GitHub publishing failed) |
 | 7 | Invalid or unreadable repository path, or failed discovery (inspect, onboard, diagnose) |
 | 8 | Diagnose completed with a finding at or above the requested threshold |
-| 9 | Diagnose produced a partial report |
-| 10 | Unexpected error (re-run with `SPAWN_DEBUG=1` for a traceback) |
+| 9 | Diagnose produced a partial report, even without `--fail-on` |
+| 10 | Unexpected error. Diagnose reports a generic error on stderr even with `SPAWN_DEBUG=1` |
 | 130 | Cancelled (Ctrl+C, EOF, or declining the final prompt) |
 
 Failures that happen after the project was created (for example a failed

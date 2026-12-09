@@ -105,11 +105,31 @@ def _find(*issues):
             False,
         ),
         ((_pass(),), Coverage.INVENTORY_INCOMPLETE, ReportStatus.PARTIAL, False),
+        (
+            (_find(_issue()),),
+            Coverage.INVENTORY_INCOMPLETE,
+            ReportStatus.PARTIAL,
+            False,
+        ),
+        ((_pass(),), Coverage.INSPECTION_INCOMPLETE, ReportStatus.PARTIAL, False),
+        (
+            (
+                _outcome("x", Outcome.UNKNOWN, Reason.LIMIT_REACHED),
+                _outcome("y", Outcome.NOT_CHECKED, Reason.LIMIT_REACHED),
+            ),
+            Coverage.LIMIT_REACHED,
+            ReportStatus.PARTIAL,
+            False,
+        ),
+        ((), Coverage.ROOT_UNAVAILABLE, ReportStatus.FAILED, False),
         ((), Coverage.DISCOVERY_FAILED, ReportStatus.FAILED, False),
     ],
 )
 def test_status_and_counts(outcomes, coverage, status, clean):
-    report = DiagnosticsReport(_ID, coverage, outcomes)
+    repository = (
+        RepositoryIdentity(None) if coverage is Coverage.ROOT_UNAVAILABLE else _ID
+    )
+    report = DiagnosticsReport(repository, coverage, outcomes)
     assert report.status is status
     assert report.is_clean is clean
     assert sum(report.outcome_counts.values()) == len(outcomes)
@@ -117,6 +137,19 @@ def test_status_and_counts(outcomes, coverage, status, clean):
         o.outcome is Outcome.PASS for o in outcomes
     )
     assert sum(report.severity_counts.values()) == len(report.findings)
+    body = to_dict(report)
+    assert body["schema_version"] == "1.0"
+    assert (body["coverage"], body["status"], body["is_clean"]) == (
+        coverage.value,
+        status.value,
+        clean,
+    )
+    assert body["outcome_counts"] == {
+        outcome.value: sum(row.outcome is outcome for row in outcomes)
+        for outcome in Outcome
+    }
+    assert "findings" not in body
+    assert sum(len(row["findings"]) for row in body["outcomes"]) == len(report.findings)
     assert from_json(to_json(report)) == report
 
 

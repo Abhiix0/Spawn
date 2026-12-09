@@ -23,6 +23,7 @@ if [ -n "${1:-}" ]; then
   fi
 fi
 "$spawn" --help > /dev/null
+"$bin/python" -c 'from importlib.resources import files; from pathlib import Path; import sys; assert files("spawn.diagnostics").joinpath("report.md").read_bytes() == Path(sys.argv[1]).read_bytes()' "$root/docs/diagnostics-report.md"
 
 cd "$work"
 "$spawn" create --name ci-smoke --template mcp --no-git --no-uv --yes
@@ -61,5 +62,6 @@ printf '[project]\nname = "diagnose-smoke"\n[tool.pytest.ini_options]\ntestpaths
 expect_exit 8 "$spawn" diagnose diagnose-smoke --json --fail-on warning
 printf '[project]\nname = "diagnose-partial"\n[tool.pytest.ini_options]\ntestpaths = ["tests/*"]\n' > diagnose-partial/pyproject.toml
 expect_exit 9 "$spawn" diagnose diagnose-partial --json --fail-on warning
+expect_exit 9 "$spawn" diagnose diagnose-partial --json
 expect_exit 7 "$spawn" diagnose missing --json
 echo "smoke OK"
