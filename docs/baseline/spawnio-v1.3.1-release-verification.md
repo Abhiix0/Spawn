@@ -2,13 +2,90 @@
 
 ## Source identity
 
-- Branch `v131`. The working tree was clean at entry.
+- Branch `v131`. The working tree was clean at entry to the evidence refresh.
+- Reviewed candidate and artifact source `9b1fbe349b486f88338945c279642184322271e1`
+  (PR #124, version 1.3.1).
+- Earlier S04 candidate `8d3eca61a823490ac5ece01feee6dff4cff1f5c7`.
+  The historical local matrix, template verification and benchmarks below
+  apply to that candidate.
 - Published v1.3.0 source `cf6dd6393c10830851bb2fac55cb522679ef51a3`. The published wheel used for comparison had SHA-256 `fbd905059b9b5a2bdfd91431b61f1d841d0b5ef299e502503f31976b4f6a6ba7`.
 - The maintenance baseline before S00 was `4ddb636b71c7098a1f1f605725e96f1f770a55d2`. The preceding changes from the release tag included branding, website synchronization and CI maintenance. S00 was `3858dc5761841a9e7a642082a2f707c30a21dc1e`.
 - S01 Doctor integrity `24decb0d05bc4bf4fd7d4b8104def99a9ea431f0`.
 - S02 creation reliability `4aa4c9f87a9f22572a6a5b0c86fab78aadcfb847`.
 - S03 diagnostics contract `4066d0b2d26b7fbf090bbe127ae16b817fcb0902`. This was HEAD at S04 entry.
 - The package entered S04 at 1.3.0. The tested release matrix targets CPython 3.12 and 3.13. The package metadata requires Python 3.12 or later.
+
+## PR #124 review verification
+
+The diff between the two candidates contains one commit and six changed
+files. The review corrections were limited to these areas:
+
+- Create configuration selection moved to a private helper. The existing
+  configuration-file priority, explicit and default uv choices, template
+  applicability checks, cancellation, generation, and publishing flow were
+  preserved.
+- Doctor recognizes pytest and Ruff declared in optional dependency groups.
+  The shared lookup retains runtime and development dependency sources.
+  Health checks count declarations and omit redundant fix recommendations.
+  Generated CI continues to require explicit installation for optional tools.
+- Interactive Create tests mock Questionary at the prompt boundary. They
+  exercise the real wrappers, explicit and default uv choices, cancellation,
+  and the early guard for inapplicable interactive flags.
+
+### Local source verification
+
+Locked Windows CPython 3.12.13 ran the review-focused suite with **406 passed,
+0 failed, 8 skipped** and one full suite with **2,522 passed, 0 failed,
+48 skipped**. Skips were for platform requirements or unavailable symbolic-link
+privileges. Ruff lint, Ruff formatting, and `git diff --check` passed.
+
+### Hosted checks for the reviewed SHA
+
+GitHub's API reported PR #124 open with head
+`9b1fbe349b486f88338945c279642184322271e1` and merge state `clean`.
+The check runs attached to that SHA showed:
+
+- Windows and Ubuntu on Python 3.12 and 3.13, integration, and package smoke
+  passed. The website contract step passed on Ubuntu 3.12, the cell that
+  runs it. [CI run](https://github.com/Abhiix0/Spawn/actions/runs/48329557085)
+- Coverage & Format passed. [PR Check run](https://github.com/Abhiix0/Spawn/actions/runs/48329556969)
+- CodeRabbit was skipped. The separate PR Label workflow ended in
+  `startup_failure` and exposed no jobs through the API.
+  [PR checks](https://github.com/Abhiix0/Spawn/pull/124/checks) ·
+  [PR Label run](https://github.com/Abhiix0/Spawn/actions/runs/48329557388)
+
+### Rebuilt distributions and provenance
+
+The distributions were built offline with `uv build --python 3.12` from a Git
+archive whose embedded source SHA was verified as
+`9b1fbe349b486f88338945c279642184322271e1`. The review evidence
+document has a separate documentation-only commit. The checksums identify
+the artifact source SHA above, including that commit's packaged documentation.
+
+| File | SHA-256 |
+| --- | --- |
+| `spawnio-1.3.1-py3-none-any.whl` | `9b3cc50930adbca3ce3d3242ebb141ec201b16aa146fe6c214cbe6b936b32d83` |
+| `spawnio-1.3.1.tar.gz` | `a5cb441de6f9e128e78757fe633276c8ba31b1dc7e995099d738ec04c01e9bbe` |
+
+The archives passed metadata, entry-point, license, dependency and resource
+checks. Local outputs and `SHA256SUMS` are under
+`dist/v1.3.1/9b1fbe349b48/`.
+
+### Installed-wheel smoke verification
+
+An isolated Windows CPython 3.12.13 environment installed the rebuilt wheel.
+Outside the checkout, it reported version 1.3.1 and passed **17 smoke checks**.
+The checks exercised help for all six registered commands, JSON configuration
+precedence, CLI applicability checks, and dry-run safety. Actual Argparse
+projects were created with default uv, explicit uv, and `--no-uv`. The first
+two created uv environments and lockfiles. The last wrote the pip manifest.
+Interactive dry runs supplied answers at the Questionary boundary and
+exercised the real prompt wrappers for all three uv choices. Doctor recognized
+optional pytest and Ruff declarations in an environment without either tool,
+ignored malformed and similarly named requirements, and left the fixture
+untouched during its dry run.
+
+The release notes still describe the verified public behavior.
 
 ## External audit register
 
@@ -44,7 +121,7 @@ deferred. Inspect, Onboard and Diagnose perform local static analysis and
 abstain when input or support is insufficient. An explicitly selected linked
 root is resolved. Descendant links and junctions are subject to containment.
 
-## Installed-package and template verification
+## Historical S04 installed-package and template verification
 
 Separate clean Windows Python 3.12.13 environments installed the wheel and
 source distribution. Each passed 64 independent checks outside the checkout.
@@ -73,7 +150,7 @@ Agents template, RAG and ETL installed the same declared groups with
 Starlette TestClient deprecation warning. The tests exercised generated
 test entry points without starting servers or calling third-party APIs.
 
-## Matrix procedure
+## Historical S04 local platform matrix
 
 The Windows cells used uv-managed CPython and Git Bash. The Linux cells
 used Debian Bookworm CPython containers and the system Bash. The suite used
@@ -118,7 +195,7 @@ website contract. For Linux downloads that timed out, the exact Ruff wheel
 was verified against the lock and the compatible schema validator wheel
 against the registry digest before use.
 
-## Performance
+## Historical S04 performance comparison
 
 The published wheel and candidate ran in the same locked Windows CPython
 3.12.13 environment. Each command had a warmup and five alternating paired
@@ -135,7 +212,7 @@ whichever was larger.
 | Diagnose | 1.582 s | 1.732 s | +150 ms |
 | Doctor fix | 1.672 s | 1.491 s | −181 ms |
 
-## Packaging and workflow
+## Historical S04 packaging and release workflow
 
 The version bump updates project metadata, its fallback, the lock entry,
 live README examples, the changelog, release notes and the generated source
@@ -153,7 +230,11 @@ publishing. Spawnweb synchronization remains downstream of publication.
 Neither workflow was triggered during local verification. `actionlint`
 was unavailable locally.
 
-Local verification passed. Publication requires the publishing workflow's
-required checks against the release commit. Privileged Windows symbolic-link
-cases remain unverified on this workstation. The Linux symbolic-link checks
-and native Windows junction tests passed.
+## Remaining release gates and limitations
+
+Publication requires the publishing workflow's checks against the actual
+release commit. Checks on the later documentation commit, final tag
+provenance, and release-triggered publishing and Spawnweb synchronization are
+outside the observed evidence above. Privileged Windows symbolic-link cases
+remain unverified on this workstation. The historical S04 Linux symbolic-link
+checks and native Windows junction tests passed.
