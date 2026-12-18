@@ -1,5 +1,6 @@
 """SDK-independent authorization, budgets and projections."""
 
+import errno
 import os
 import socket
 import subprocess
@@ -22,11 +23,61 @@ from spawn.integrations.mcp import (
 from spawn.integrations.mcp._projection import encode_response
 
 OPERATIONS = ("inspect_repository", "onboard_repository", "diagnose_repository")
+# The plain-terminal fixture clears GITHUB_ACTIONS during test setup.
+_BACKEND_REQUIRED_IN_CI = (
+    sys.platform in {"linux", "win32"} and os.environ.get("GITHUB_ACTIONS") == "true"
+)
+
+
+def _require_backend(reason):
+    if _BACKEND_REQUIRED_IN_CI or os.environ.get("SPAWN_REQUIRE_MCP") == "1":
+        pytest.fail(f"Required MCP backend unavailable: {reason}")
+    pytest.skip(reason)
 
 
 @pytest.fixture
-def repo(tmp_path):
-    root = tmp_path / "repo"
+def backend_tmp_path(tmp_path):
+    root = tmp_path.resolve()
+    if sys.platform == "win32":
+        from spawn.inspection import _windows_fs
+
+        if _windows_fs._drive_type(root.anchor) == 4:  # DRIVE_REMOTE
+            _require_backend("MCP requires a local Windows volume")
+        with _windows_fs.open_root(root, share_delete=True) as handle:
+            try:
+                _windows_fs.directory_identity(handle)
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in {1, 50}:
+                    raise
+                _require_backend("Windows volume does not support directory file IDs")
+    elif sys.platform == "linux":
+        from spawn.inspection import _linux_fs
+
+        if (
+            not _reading.HAS_DIR_FDS
+            or os.scandir not in os.supports_fd
+            or os.uname().machine not in {"x86_64", "aarch64"}
+            or sys.maxsize != 2**63 - 1
+            or _linux_fs._syscall is None
+        ):
+            _require_backend("MCP requires Linux descriptor operations and openat2")
+        with _reading.open_directory(root) as handle:
+            try:
+                fd = _linux_fs.open_beneath(handle, (), _reading.DIR_FLAGS)
+            except OSError as exc:
+                if exc.errno not in {errno.ENOSYS, errno.EOPNOTSUPP}:
+                    raise
+                _require_backend("Linux kernel or filesystem does not support openat2")
+            else:
+                os.close(fd)
+    else:
+        _require_backend("MCP filesystem backend requires Windows or Linux")
+    return tmp_path
+
+
+@pytest.fixture
+def repo(backend_tmp_path):
+    root = backend_tmp_path / "repo"
     root.mkdir()
     (root / "tests").mkdir()
     (root / "app.py").write_text("import flask\n", encoding="utf-8", newline="\n")
@@ -84,8 +135,10 @@ def test_parameterless_delegation(repo, tmp_path, monkeypatch, operation):
     assert not result["truncated"]
 
 
-def test_invalid_and_unsupported_roots(repo, monkeypatch):
-    for root in ("", repo / "missing", repo / "app.py"):
+def test_invalid_and_unsupported_roots(tmp_path, monkeypatch):
+    file = tmp_path / "app.py"
+    file.touch()
+    for root in ("", tmp_path / "missing", file):
         with pytest.raises(
             RootAuthorizationError, match="cannot be authorized"
         ) as error:
@@ -98,25 +151,26 @@ def test_invalid_and_unsupported_roots(repo, monkeypatch):
 
     monkeypatch.setattr(mcp, "_identity", unsupported)
     with pytest.raises(RootAuthorizationError) as error:
-        ApprovedRepository(repo)
+        ApprovedRepository(tmp_path)
     assert "unsupported-canary" not in str(error.value)
 
 
 @pytest.mark.skipif(os.name != "posix", reason="requires POSIX directory permissions")
-def test_inaccessible_root(repo):
-    repo.chmod(0)
+def test_inaccessible_root(tmp_path):
+    tmp_path.chmod(0)
     try:
-        if os.access(repo, os.R_OK | os.X_OK):
+        if os.access(tmp_path, os.R_OK | os.X_OK):
             pytest.skip("current user can bypass directory permissions")
         with pytest.raises(RootAuthorizationError):
-            ApprovedRepository(repo)
+            ApprovedRepository(tmp_path)
     finally:
-        repo.chmod(0o700)
+        tmp_path.chmod(0o700)
 
 
 @pytest.mark.parametrize("linked", [False, True])
 @pytest.mark.parametrize("ancestor", [False, True])
-def test_root_or_ancestor_substitution(tmp_path, linked, ancestor):
+def test_root_or_ancestor_substitution(backend_tmp_path, linked, ancestor):
+    tmp_path = backend_tmp_path
     parent = tmp_path / "parent"
     root = parent / "repo"
     root.mkdir(parents=True)
