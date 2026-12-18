@@ -34,8 +34,12 @@ Issues = "https://github.com/Abhiix0/spawn/issues"
 Documentation = "https://github.com/Abhiix0/spawn#readme"
 
  
+[project.optional-dependencies]
+mcp = ["mcp>=2.3.0,<3"]
+
 [project.scripts]
 spawn = "spawn.cli.app:main"
+spawn-mcp = "spawn.integrations.mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]

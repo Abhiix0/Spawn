@@ -12,6 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   unusable roots and fatal discovery failures.
 - Add an SDK-independent MCP analysis boundary with approved-root containment,
   per-request resource ceilings, and filtered, size-bounded responses.
+- Add the optional `spawn-mcp --root PATH` stdio server for read-only repository
+  analysis using the official MCP Python SDK.
 
 ## v1.3.1
 

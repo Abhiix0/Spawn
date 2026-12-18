@@ -948,6 +948,12 @@ print(inspection_to_json(report), end="")
 See the [Python API guide](docs/python-api.md) for installation, report status,
 and error handling.
 
+## MCP over stdio
+
+The optional MCP extra adds `spawn-mcp --root PATH` for static, read-only
+inspection, onboarding, and diagnostics of one approved repository.
+See the [MCP setup guide](docs/mcp.md) for installation and host configuration.
+
 ## Running the Tests
 
 ```bash

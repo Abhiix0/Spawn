@@ -316,3 +316,16 @@ scopes. Analysis then passes through explicit privacy projections and a
 serialized response ceiling. The CLI and ordinary Python calls continue to
 use their existing engine behavior outside this policy. See
 [MCP security](mcp-security.md).
+
+The optional `spawn-mcp` script configures one `ApprovedRepository` and
+registers its three analysis operations on the MCP SDK's stdio transport.
+Only the protocol adapter imports the optional SDK. It advertises empty
+tool inputs and projected output schemas, admits one active call, and
+maps failures to fixed tool errors. See [Spawnio MCP](mcp.md).
+
+I02 recorded variable Windows timing on a 21-file fixture. Median ordinary
+inspection, onboarding, and diagnostics were 31.94, 32.77, and 11.09 ms
+before I02 and 118.17, 115.35, and 40.97 ms in its final run. The bounded
+onboarding median varied from 40.80 to 878.48 ms across I02 runs. These
+measurements leave possible ordinary-analysis regressions open for
+controlled remeasurement during I05.

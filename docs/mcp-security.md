@@ -1,7 +1,7 @@
 # MCP repository analysis boundary
 
 `spawn.integrations.mcp.ApprovedRepository` is the local, SDK-independent
-analysis boundary for a future MCP adapter. Its constructor is for trusted
+analysis boundary used by the [stdio MCP adapter](mcp.md). Its constructor is for trusted
 application configuration. Each instance approves one explicit repository
 directory and exposes three parameterless operations.
 
@@ -117,5 +117,5 @@ prevent writers from changing the contents of an approved file.
 
 Analysis opens local filesystem resources without running repository code,
 starting subprocesses, querying the network, or changing repository files.
-A future MCP client may log, retain, upload, or otherwise forward returned
+An MCP client may log, retain, upload, or otherwise forward returned
 information. Local analysis alone cannot constrain that client behavior.

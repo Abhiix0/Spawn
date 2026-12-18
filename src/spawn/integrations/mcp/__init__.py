@@ -101,8 +101,15 @@ class ApprovedRepository:
             except (OSError, RuntimeError, TypeError, ValueError):
                 raise RootAuthorizationError(_ROOT_ERROR) from None
             # Keep the original object alive so its file identity cannot be reused.
-            finalize(self, stack.pop_all().close)
+            self._release = finalize(self, stack.pop_all().close)
         self._limits = limits
+
+    def __enter__(self) -> "ApprovedRepository":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        with _REQUEST_LOCK:
+            self._release()
 
     def inspect_repository(self) -> dict:
         return self._analyze("inspect_repository", api.inspect_repository)
@@ -128,6 +135,8 @@ class ApprovedRepository:
             raise RootAuthorizationError("Nested integration requests are unavailable.")
         with _REQUEST_LOCK:
             try:
+                if not self._release.alive:
+                    raise RootAuthorizationError(_ROOT_ERROR)
                 with _open(self._root) as handle:
                     if _identity(handle) != self._identity:
                         raise RootAuthorizationError(_ROOT_ERROR)
