@@ -17,6 +17,7 @@ from itertools import islice
 from pathlib import Path
 
 from spawn.inspection._git_exclusions import root_exclusions
+from spawn.inspection._policy import ACTIVE_POLICY, AnalysisLimitExceeded, policy_for
 from spawn.inspection._reading import DIR_FLAGS, HAS_DIR_FDS, open_directory
 from spawn.inspection.exceptions import InspectionError
 from spawn.inspection.models import Diagnostic, DiscoveryInventory, InspectionTarget
@@ -69,6 +70,10 @@ def validate_inspection_root(root: str | Path | InspectionTarget) -> InspectionT
     A symlink supplied as the root is resolved once and its destination becomes
     the approved root.  Descendant symlinks are *never* followed.
     """
+    if ACTIVE_POLICY.get() is not None:
+        path = root.path if isinstance(root, InspectionTarget) else Path(root)
+        policy_for(path)
+        return InspectionTarget(path=path)
     try:
         # Never re-resolve a previously approved root. A replacement link
         # must be refused by the handle open, not become the new root.
@@ -122,6 +127,27 @@ def _directory_entries(
     remaining: int | None = None,
 ):
     """List one directory without following links (fd anchored when possible)."""
+    policy = policy_for(root)
+    if policy is not None:
+        if os.name == "nt":
+            yield _windows_fs.list_directory_handle(
+                policy.handle, parts, remaining, restart=True
+            )
+        else:
+            from spawn.inspection._linux_fs import open_beneath
+
+            fd = open_beneath(policy.handle, parts, DIR_FLAGS)
+            try:
+                with os.scandir(fd) as entries:
+                    selected = (
+                        islice(entries, remaining + 1)
+                        if remaining is not None
+                        else entries
+                    )
+                    yield sorted(selected, key=lambda entry: entry.name)
+            finally:
+                os.close(fd)
+        return
     if root_fd is not None:
         fd = os.dup(root_fd)
         try:
@@ -210,10 +236,15 @@ def discover_repository(
     skipped: list[str] = []
     diagnostics: list[Diagnostic] = []
     pending: list[tuple[str, ...]] = [()]
+    policy = policy_for(target.path)
     remaining = max_entries
+    outer_first = False
+    if policy is not None and (remaining is None or policy.entries <= remaining):
+        remaining = policy.entries
+        outer_first = True
     root_fd: int | None = None
     with ExitStack() as stack:
-        if _USE_DIR_FDS:
+        if _USE_DIR_FDS and policy is None:
             try:
                 root_fd = stack.enter_context(open_directory(target.path))
             except OSError as exc:
@@ -226,7 +257,11 @@ def discover_repository(
                 with _directory_entries(target.path, parts, root_fd, *limit) as entries:
                     if remaining is not None:
                         remaining -= len(entries)
+                        if policy is not None:
+                            policy.entries = max(0, policy.entries - len(entries))
                         if remaining < 0:
+                            if outer_first:
+                                raise AnalysisLimitExceeded("discovery_entries")
                             raise DiscoveryLimitExceeded(
                                 "Repository entry limit exceeded"
                             )
@@ -241,11 +276,18 @@ def discover_repository(
                     for entry in entries:
                         child_parts = (*parts, entry.name)
                         rel_path = "/".join(child_parts)
+                        if policy is not None:
+                            policy.check_path(rel_path)
                         if include_path is not None and not include_path(rel_path):
                             skipped.append(rel_path)
                             continue
                         try:
-                            mode = entry.stat(follow_symlinks=False).st_mode
+                            if policy is not None and os.name != "nt":
+                                from spawn.inspection._linux_fs import entry_mode
+
+                                mode = entry_mode(policy.handle, child_parts)
+                            else:
+                                mode = entry.stat(follow_symlinks=False).st_mode
                             if stat.S_ISLNK(mode):
                                 skipped.append(rel_path)
                                 diagnostics.append(

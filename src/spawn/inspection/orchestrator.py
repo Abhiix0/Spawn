@@ -52,6 +52,7 @@ from pathlib import Path
 
 from spawn.core.exceptions import ConfigError
 from spawn.core.project import parse_project_metadata
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import read_inventory_text, repository_reads
 from spawn.inspection.base import Analyzer
 from spawn.inspection.dependencies import DependencyAnalyzer
@@ -209,6 +210,8 @@ def _run_one(
 ) -> AnalyzerResult:
     try:
         result = analyzer.run(target, inventory)
+    except (AnalysisLimitExceeded, RootAuthorizationError):
+        raise
     except Exception as exc:  # noqa: BLE001 - one bad analyzer must not sink the report
         return _failed(
             analyzer.name,

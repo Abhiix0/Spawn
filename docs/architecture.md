@@ -305,3 +305,14 @@ The facade maps unusable roots and fatal discovery outcomes to
 findings pass through. The CLI handles engine failures and report statuses
 according to its exit-code contract. Importing the facade requires no terminal
 and starts no analysis. See the [Python API guide](python-api.md).
+
+## 13. Bounded integration
+
+`spawn.integrations.mcp.ApprovedRepository` authenticates one configured
+directory and calls the three public analysis functions without caller-supplied
+paths. Request-local policy anchors discovery, Git metadata, and file reads
+to the authenticated handle and shares entry and I/O budgets across engine
+scopes. Analysis then passes through explicit privacy projections and a
+serialized response ceiling. The CLI and ordinary Python calls continue to
+use their existing engine behavior outside this policy. See
+[MCP security](mcp-security.md).

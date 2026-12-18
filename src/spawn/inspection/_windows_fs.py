@@ -15,6 +15,7 @@ from pathlib import Path
 _REPARSE = 0x400
 _DIRECTORY = 0x10
 _SHARE_READ_WRITE = 3  # No share-delete while an ancestor is in use.
+_SHARE_DELETE = 4
 _READ_ACCESS = 0x00100081  # SYNCHRONIZE | FILE_READ_ATTRIBUTES | FILE_READ_DATA
 
 
@@ -54,6 +55,10 @@ class _DirectoryInfo(ct.Structure):
     ]
 
 
+class _FileId(ct.Structure):
+    _fields_ = [("volume", ct.c_uint64), ("identifier", ct.c_ubyte * 16)]
+
+
 _kernel = ct.WinDLL("kernel32", use_last_error=True)
 _nt = ct.WinDLL("ntdll")
 _create = _kernel.CreateFileW
@@ -73,6 +78,9 @@ _close.restype = wt.BOOL
 _info = _kernel.GetFileInformationByHandleEx
 _info.argtypes = [wt.HANDLE, ct.c_int, wt.LPVOID, wt.DWORD]
 _info.restype = wt.BOOL
+_drive_type = _kernel.GetDriveTypeW
+_drive_type.argtypes = [wt.LPCWSTR]
+_drive_type.restype = wt.UINT
 _open = _nt.NtCreateFile
 _open.argtypes = [
     ct.POINTER(wt.HANDLE),
@@ -93,7 +101,7 @@ _status_to_error.argtypes = [wt.LONG]
 _status_to_error.restype = wt.ULONG
 
 
-def _child(parent, name: str, *, directory: bool):
+def _child(parent, name: str, *, directory: bool, share: int = _SHARE_READ_WRITE):
     if not name or name in (".", "..") or any(c in name for c in "\\/:\0"):
         raise OSError(errno.EINVAL, "Invalid repository path component")
     size = len(name.encode("utf-16-le", errors="surrogatepass"))
@@ -113,7 +121,7 @@ def _child(parent, name: str, *, directory: bool):
         ct.byref(_IoStatusBlock()),
         None,
         0,
-        _SHARE_READ_WRITE,
+        share,
         1,
         options,
         None,
@@ -137,7 +145,7 @@ def _child(parent, name: str, *, directory: bool):
 
 
 @contextmanager
-def open_root(root: Path):
+def open_root(root: Path, *, share_delete: bool = False):
     # A local drive root has no unchecked ancestor. Reject other namespaces
     # if they cannot be anchored using the same guarantees.
     anchor = root.anchor
@@ -155,18 +163,19 @@ def open_root(root: Path):
     if volume == wt.HANDLE(-1).value:
         raise ct.WinError(ct.get_last_error())
     try:
-        with _directory(volume, root.parts[1:]) as handle:
+        share = _SHARE_READ_WRITE | (_SHARE_DELETE if share_delete else 0)
+        with _directory(volume, root.parts[1:], share=share) as handle:
             yield handle
     finally:
         _close(volume)
 
 
 @contextmanager
-def _directory(parent: int, parts: tuple[str, ...]):
+def _directory(parent: int, parts: tuple[str, ...], *, share: int = _SHARE_READ_WRITE):
     handles = [parent]
     try:
         for name in parts:
-            handle = _child(handles[-1], name, directory=True)
+            handle = _child(handles[-1], name, directory=True, share=share)
             handles.append(handle.value)
         yield handles[-1]
     finally:
@@ -175,7 +184,7 @@ def _directory(parent: int, parts: tuple[str, ...]):
 
 
 @contextmanager
-def open_file(root: int, parts: tuple[str, ...]):
+def open_file(root: int, parts: tuple[str, ...], *, bounded: bool = False):
     with _directory(root, parts[:-1]) as parent:
         handle = _child(parent, parts[-1], directory=False)
         try:
@@ -183,13 +192,28 @@ def open_file(root: int, parts: tuple[str, ...]):
         except BaseException:
             _close(handle)
             raise
-        with os.fdopen(fd, "rb") as stream:
+        with os.fdopen(fd, "rb", buffering=0 if bounded else -1) as stream:
             yield stream
 
 
 def check_directory(root: Path) -> None:
     with open_root(root):
         pass
+
+
+def check_local_drive(root: Path) -> None:
+    if len(root.anchor) != 3 or _drive_type(root.anchor) not in {2, 3, 6}:
+        raise OSError("A supported local Windows volume is required.")
+
+
+def directory_identity(handle: int) -> tuple[int, bytes]:
+    info = _FileId()
+    if not _info(handle, 18, ct.byref(info), ct.sizeof(info)):  # FileIdInfo
+        raise ct.WinError(ct.get_last_error())
+    identifier = bytes(info.identifier)
+    if not any(identifier):
+        raise OSError("Stable directory identity is unavailable.")
+    return info.volume, identifier
 
 
 @dataclass(frozen=True)
@@ -203,10 +227,23 @@ class _Entry:
 
 
 def list_directory(root: Path, parts: tuple[str, ...], remaining: int | None = None):
-    with open_root(root) as parent, _directory(parent, parts) as directory:
+    with open_root(root) as parent:
+        return list_directory_handle(parent, parts, remaining)
+
+
+def list_directory_handle(
+    parent: int,
+    parts: tuple[str, ...],
+    remaining: int | None,
+    *,
+    restart: bool = False,
+):
+    with _directory(parent, parts) as directory:
         buffer = ct.create_string_buffer(64 * 1024)
         result = []
-        while _info(directory, 14, buffer, ct.sizeof(buffer)):  # FileFullDirectoryInfo
+        info_class = 15 if restart else 14  # FileFullDirectory[Restart]Info
+        while _info(directory, info_class, buffer, ct.sizeof(buffer)):
+            info_class = 14
             offset = 0
             while True:
                 entry = _DirectoryInfo.from_buffer(buffer, offset)

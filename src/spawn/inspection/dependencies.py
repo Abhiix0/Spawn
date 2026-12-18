@@ -36,6 +36,7 @@ import tomllib
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import MAX_FILE_SIZE, read_inventory_text
 from spawn.inspection.models import (
     AnalysisStatus,
@@ -371,6 +372,8 @@ class DependencyAnalyzer:
                     managers.setdefault(manager, set()).add(Evidence(rel, indicator))
                 for p in parsed.problems:
                     warn(p.code, p.message, rel)
+        except (AnalysisLimitExceeded, RootAuthorizationError):
+            raise
         except Exception as exc:  # noqa: BLE001 - run() must never raise
             diagnostics.append(
                 Diagnostic(

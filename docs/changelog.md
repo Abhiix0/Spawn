@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Expose read-only repository inspection, onboarding, and diagnostics through
   `spawn.api`, with typed reports, canonical JSON, and a common exception for
   unusable roots and fatal discovery failures.
+- Add an SDK-independent MCP analysis boundary with approved-root containment,
+  per-request resource ceilings, and filtered, size-bounded responses.
 
 ## v1.3.1
 

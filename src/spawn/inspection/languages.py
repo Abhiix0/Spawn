@@ -7,6 +7,7 @@ import tomllib
 from collections import defaultdict
 from pathlib import Path
 
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import read_inventory_text
 
 from spawn.inspection.models import (
@@ -105,6 +106,8 @@ class LanguageDetector:
         try:
             for rel in inventory.files:
                 self._scan(target, rel, found, diagnostics)
+        except (AnalysisLimitExceeded, RootAuthorizationError):
+            raise
         except Exception as exc:  # noqa: BLE001 - run() must never raise
             diagnostics.append(
                 Diagnostic(
