@@ -2,15 +2,15 @@
 
 ## Installation
 
-Use Python 3.12 or newer. The API is unreleased and can be installed from a
-checkout containing this change. From that checkout, run:
+Use Python 3.12 or newer. After v1.4.0 is published, install Spawnio into the
+environment that runs your Python application.
 
 ```sh
-python -m pip install .
+python -m pip install spawnio
 ```
 
-For a wheel built from that checkout, pass the wheel file to `python -m pip install`.
-Install into the environment that runs your Python application.
+To try the release candidate before publication, run `python -m pip install .`
+from this checkout, or pass the candidate wheel to `python -m pip install`.
 
 The runnable [repository report example](../examples/python/repository_report.py)
 uses the base package. Run `python examples/python/repository_report.py PATH`

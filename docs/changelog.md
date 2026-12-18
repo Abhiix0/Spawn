@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
+## v1.4.0
+
 ### Added
 
 - Expose read-only repository inspection, onboarding, and diagnostics through

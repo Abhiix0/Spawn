@@ -7,8 +7,9 @@ inert data, and diagnostic coverage is limited to the existing rules.
 
 ## Install and start
 
-Install Spawnio with its optional MCP extra. This documentation applies to a
-distribution that includes the MCP adapter, or to this checkout during development.
+After v1.4.0 is published, install Spawnio with its optional MCP extra. Before
+publication, use the development checkout instructions below or install the
+candidate wheel with its `mcp` extra.
 
 ```sh
 python -m pip install "spawnio[mcp]"

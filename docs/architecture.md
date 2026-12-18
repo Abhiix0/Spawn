@@ -333,5 +333,5 @@ I02 recorded variable Windows timing on a 21-file fixture. Median ordinary
 inspection, onboarding, and diagnostics were 31.94, 32.77, and 11.09 ms
 before I02 and 118.17, 115.35, and 40.97 ms in its final run. The bounded
 onboarding median varied from 40.80 to 878.48 ms across I02 runs. These
-measurements leave possible ordinary-analysis regressions open for
-controlled remeasurement during I05.
+measurements motivated the controlled comparison against the tagged v1.3.1
+source in the [v1.4.0 release verification](baseline/spawnio-v1.4.0-release-verification.md).
