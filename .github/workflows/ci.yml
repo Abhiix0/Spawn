@@ -38,6 +38,7 @@ jobs:
         run: |
           uv run --locked --python ${{ matrix.python-version }} python -V
           uv run --locked --python ${{ matrix.python-version }} python -c "import sys; assert sys.version_info[:2] == tuple(map(int, sys.argv[1].split('.')))" ${{ matrix.python-version }}
+          uv run --locked --no-sync python -c "from importlib.util import find_spec; assert find_spec('mcp') is None"
           uv run --locked --python ${{ matrix.python-version }} pytest
 
       - name: Run ruff
@@ -67,6 +68,37 @@ jobs:
           Draft202012Validator.check_schema(schema)
           Draft202012Validator(schema).validate(manifest)
           PY
+
+  mcp:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.13"]
+
+    env:
+      SPAWN_REQUIRE_MCP: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Set up Python
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install locked MCP extra
+        run: uv sync --locked --extra mcp --python ${{ matrix.python-version }}
+
+      - name: Verify the interpreter and run required MCP tests
+        shell: bash
+        run: |
+          uv run --locked --extra mcp --python ${{ matrix.python-version }} python -c "import sys; from importlib.metadata import version; assert sys.version_info[:2] == tuple(map(int, sys.argv[1].split('.'))); print(sys.version, 'MCP', version('mcp'))" ${{ matrix.python-version }}
+          uv run --locked --extra mcp --python ${{ matrix.python-version }} pytest -ra tests/test_mcp_server.py tests/test_mcp_boundary.py tests/test_interface_conformance.py tests/test_inspection_containment.py
 
   package-smoke:
     if: github.event_name != 'release'

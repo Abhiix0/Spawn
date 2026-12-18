@@ -1,32 +1,18 @@
 """Exercise Spawnio over real MCP SDK subprocess connections."""
 
 import asyncio
-from contextlib import asynccontextmanager
 from importlib.machinery import ModuleSpec
-from importlib.util import find_spec
 import json
 import os
 import signal
 import subprocess
-import sys
 
 import pytest
 
+from fixtures.mcp import connect_mcp, server_command, snapshot_repository
 from spawn.integrations.mcp import server
 
 NAMES = ("inspect_repository", "onboard_repository", "diagnose_repository")
-
-
-@pytest.fixture
-def sdk():
-    installed = find_spec("mcp")
-    if installed is None or installed.origin is None:
-        if os.environ.get("SPAWN_REQUIRE_MCP") == "1":
-            pytest.fail("MCP verification requires the mcp extra.")
-        pytest.skip("Install the mcp extra to run real protocol tests.")
-    import mcp
-
-    return mcp
 
 
 @pytest.fixture
@@ -48,52 +34,14 @@ def repo(tmp_path):
     return root
 
 
-def _snapshot(root):
-    return {
-        p.relative_to(root): p.read_bytes() if p.is_file() else None
-        for p in root.rglob("*")
-    }
-
-
-def _command(root, *, child=None):
-    if child is None and (installed := os.environ.get("SPAWN_MCP_TEST_EXECUTABLE")):
-        return installed, ["--root", str(root)]
-    args = [str(child)] if child else ["-m", "spawn.integrations.mcp.server"]
-    return sys.executable, [*args, "--root", str(root)]
-
-
-@asynccontextmanager
-async def _client(sdk, root, *, mode="auto", child=None):
-    command, args = _command(root, child=child)
-    env = {
-        "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:9",
-        "OTEL_TRACES_EXPORTER": "otlp",
-        "OTEL_SDK_DISABLED": "false",
-        "OTEL_PYTHON_TRACER_PROVIDER": "invalid-provider-canary",
-        "OTEL_PYTHON_CONTEXT": "invalid-context-canary",
-        "PYTHONUTF8": "1",
-    }
-    stderr = root.parent / "mcp-stderr"
-    with stderr.open("w+", encoding="utf-8") as log:
-        params = sdk.StdioServerParameters(
-            command=command, args=args, env=env, cwd=root.parent
-        )
-        async with sdk.Client(
-            sdk.stdio_client(params, errlog=log), mode=mode, read_timeout_seconds=25
-        ) as client:
-            yield client
-        log.seek(0)
-        assert log.read() == ""
-
-
 @pytest.mark.parametrize(
     "mode,revision", [("auto", "2026-07-28"), ("legacy", "2025-11-25")]
 )
 def test_real_tools_and_safe_projections(sdk, repo, mode, revision, caplog):
-    before = _snapshot(repo)
+    before = snapshot_repository(repo)
 
     async def exercise():
-        async with _client(sdk, repo, mode=mode) as client:
+        async with connect_mcp(sdk, repo, mode=mode) as client:
             assert client.protocol_version == revision
             assert client.session.server_capabilities.resources is None
             assert client.session.server_capabilities.prompts is None
@@ -149,14 +97,14 @@ def test_real_tools_and_safe_projections(sdk, repo, mode, revision, caplog):
             ]
 
     asyncio.run(exercise())
-    assert _snapshot(repo) == before
+    assert snapshot_repository(repo) == before
     assert not (repo / "executed").exists()
     assert "Failed to parse JSONRPC message from server" not in caplog.text
 
 
 def test_root_substitution_is_a_recoverable_tool_error(sdk, repo):
     async def exercise():
-        async with _client(sdk, repo) as client:
+        async with connect_mcp(sdk, repo) as client:
             assert len((await client.list_tools()).tools) == 3
             repo.rename(repo.with_name("displaced"))
             repo.mkdir()
@@ -181,7 +129,7 @@ def test_partial_and_truncated_analysis(sdk, repo):
     (repo / "Makefile").write_text("test:\n\tpytest -c $(CONFIG)\n", encoding="utf-8")
 
     async def exercise():
-        async with _client(sdk, repo) as client:
+        async with connect_mcp(sdk, repo) as client:
             await client.list_tools()
             report = (
                 await client.call_tool("diagnose_repository", {})
@@ -241,7 +189,7 @@ assert repositories[0].inspect_repository()["coverage"] == "root_unavailable"
     )
 
     async def exercise():
-        async with _client(sdk, repo, child=child) as client:
+        async with connect_mcp(sdk, repo, child=child) as client:
             await client.list_tools()
             for _ in range(2):
                 response = (await client.call_tool(NAMES[0], {})).structured_content
@@ -289,7 +237,7 @@ raise SystemExit(server.main())
     )
 
     async def exercise():
-        async with _client(sdk, repo, child=child) as client:
+        async with connect_mcp(sdk, repo, child=child) as client:
             await client.list_tools()
             task = asyncio.create_task(client.call_tool(NAMES[0], {}))
             try:
@@ -312,7 +260,7 @@ raise SystemExit(server.main())
 
 
 def test_startup_has_safe_stderr_and_no_protocol_output(sdk, repo):
-    command, args = _command(repo / "private-root-canary")
+    command, args = server_command(repo / "private-root-canary")
     result = subprocess.run(
         [command, *args], input=b"", capture_output=True, check=False, timeout=30
     )
@@ -320,7 +268,7 @@ def test_startup_has_safe_stderr_and_no_protocol_output(sdk, repo):
     assert b"cannot authorize" in result.stderr
     assert b"private-root-canary" not in result.stderr
 
-    command, args = _command(repo)
+    command, args = server_command(repo)
     result = subprocess.run(
         [command, *args], input=b"", capture_output=True, check=False, timeout=30
     )
@@ -357,7 +305,7 @@ def test_sigint_releases_server_while_client_is_connected(sdk, repo):
     )
 
     async def exercise():
-        async with _client(sdk, repo, child=child) as client:
+        async with connect_mcp(sdk, repo, child=child) as client:
             assert len((await client.list_tools()).tools) == 3
             os.kill(int((repo.parent / "server-pid").read_text()), signal.SIGINT)
             exit_file = repo.parent / "server-exit"

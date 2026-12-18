@@ -104,6 +104,21 @@ propagation. It installs no exporter. Analysis stays local to the server
 process. Hosts can log or transmit returned data to external providers.
 Repository-derived paths, identifiers, and suggestions remain untrusted.
 
+## Smoke client
+
+The [smoke client](../examples/mcp/smoke_client.py) uses the official SDK
+locked to MCP 2.3.0 in this checkout. From an environment with the MCP extra
+installed, run it with the absolute path to the installed executable.
+
+```sh
+python examples/mcp/smoke_client.py --executable /absolute/path/to/spawn-mcp --root /absolute/path/to/repository
+```
+
+It checks the tool list, calls each tool with an empty object, and prints
+analysis status and limit information. It exits 2 for a partial result and
+1 for a connection or tool failure. The connection closes after the calls.
+See [consumer integrations](consumer-integrations.md) for the other interfaces.
+
 ## Development verification
 
 ```sh

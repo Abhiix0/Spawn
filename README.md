@@ -954,6 +954,9 @@ The optional MCP extra adds `spawn-mcp --root PATH` for static, read-only
 inspection, onboarding, and diagnostics of one approved repository.
 See the [MCP setup guide](docs/mcp.md) for installation and host configuration.
 
+See [consumer integrations](docs/consumer-integrations.md) for the runnable
+Python and MCP examples and the GitHub Actions diagnostics gate.
+
 ## Running the Tests
 
 ```bash

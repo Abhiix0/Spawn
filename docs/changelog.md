@@ -14,6 +14,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   per-request resource ceilings, and filtered, size-bounded responses.
 - Add the optional `spawn-mcp --root PATH` stdio server for read-only repository
   analysis using the official MCP Python SDK.
+- Add cross-interface conformance checks, consumer examples, and mandatory MCP
+  verification in CI and before publication.
 
 ## v1.3.1
 

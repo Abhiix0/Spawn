@@ -323,6 +323,12 @@ Only the protocol adapter imports the optional SDK. It advertises empty
 tool inputs and projected output schemas, admits one active call, and
 maps failures to fixed tool errors. See [Spawnio MCP](mcp.md).
 
+The reusable CI workflow runs the full base matrix and a targeted MCP matrix
+on Windows and Linux with Python 3.12 and 3.13. The publishing job depends on
+that reusable verification and runs the two-environment wheel smoke before
+publication. See [consumer integrations](consumer-integrations.md) for the
+tested examples and the cross-interface contract.
+
 I02 recorded variable Windows timing on a 21-file fixture. Median ordinary
 inspection, onboarding, and diagnostics were 31.94, 32.77, and 11.09 ms
 before I02 and 118.17, 115.35, and 40.97 ms in its final run. The bounded

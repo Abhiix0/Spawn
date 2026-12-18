@@ -12,6 +12,13 @@ python -m pip install .
 For a wheel built from that checkout, pass the wheel file to `python -m pip install`.
 Install into the environment that runs your Python application.
 
+The runnable [repository report example](../examples/python/repository_report.py)
+uses the base package. Run `python examples/python/repository_report.py PATH`
+for a summary across all three engines, or add `--json diagnose` to emit one
+canonical report. The example exits 2 for partial analysis and 1 when the
+root cannot be analyzed. See [consumer integrations](consumer-integrations.md)
+for the CLI and MCP comparison.
+
 ## Public imports and usage
 
 ```python
