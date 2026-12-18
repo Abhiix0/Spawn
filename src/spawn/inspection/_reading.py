@@ -10,6 +10,12 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import BinaryIO
 
+from spawn.inspection._policy import (
+    AnalysisLimitExceeded,
+    AnalysisPolicy,
+    policy_for,
+)
+
 if os.name == "nt":
     from spawn.inspection import _windows_fs
 
@@ -68,18 +74,26 @@ def _open_root(root: Path):
 
 
 @contextmanager
-def _open_file(handle: int, parts: tuple[str, ...]):
+def _open_file(handle: int, parts: tuple[str, ...], *, bounded: bool = False):
     if os.name == "nt":
-        with _windows_fs.open_file(handle, parts) as stream:
+        with _windows_fs.open_file(handle, parts, bounded=bounded) as stream:
             yield stream
     else:
-        with _open_descendant(handle, parts[:-1]) as parent:
+        with ExitStack() as stack:
             flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-            fd = os.open(parts[-1], flags, dir_fd=parent)
-            with os.fdopen(fd, "rb") as stream:
-                if not stat.S_ISREG(os.fstat(fd).st_mode):
-                    raise OSError("Inventory file is no longer a regular file")
-                yield stream
+            if bounded:
+                from spawn.inspection._linux_fs import open_beneath
+
+                fd = open_beneath(handle, parts, flags)
+            else:
+                parent = stack.enter_context(_open_descendant(handle, parts[:-1]))
+                fd = os.open(parts[-1], flags, dir_fd=parent)
+            stream = stack.enter_context(
+                os.fdopen(fd, "rb", buffering=0 if bounded else -1)
+            )
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("Inventory file is no longer a regular file")
+            yield stream
 
 
 def _read_from_root(handle: int, parts: tuple[str, ...], limit: int) -> str | None:
@@ -87,11 +101,48 @@ def _read_from_root(handle: int, parts: tuple[str, ...], limit: int) -> str | No
         return _read_utf8(stream, limit)
 
 
+def _bounded_bytes(
+    policy: AnalysisPolicy, parts: tuple[str, ...], limit: int
+) -> bytes | None:
+    with _open_file(policy.handle, parts, bounded=True) as stream:
+        info = os.fstat(stream.fileno())
+        if info.st_nlink != 1:
+            raise OSError("Repository file has an unsupported link count")
+        if info.st_size > limit:
+            policy.oversized = True
+            return None
+        if info.st_size > policy.bytes_left:
+            raise AnalysisLimitExceeded("file_read_bytes")
+
+        data = bytearray()
+        while len(data) <= limit:
+            size = min(limit + 1 - len(data), policy.bytes_left, 64 * 1024)
+            if not size:
+                raise AnalysisLimitExceeded("file_read_bytes")
+            # Reserve before reading. An interrupted or failed read keeps its charge.
+            policy.bytes_left -= size
+            block = stream.read(size)
+            policy.bytes_left += size - len(block)
+            if not block:
+                return bytes(data)
+            data.extend(block)
+        policy.oversized = True
+        return None
+
+
+def _bounded_text(
+    policy: AnalysisPolicy, parts: tuple[str, ...], limit: int
+) -> str | None:
+    data = _bounded_bytes(policy, parts, limit)
+    return None if data is None else data.decode("utf-8-sig")
+
+
 class _InspectionReads:
     def __init__(
         self, root: Path, stack: ExitStack, charge: Callable[[str, int], None] | None
     ):
         self.root = root
+        self.policy = policy_for(root)
         self.stack = stack
         self.handle: int | None = None
         self.cache: dict[tuple[str, int], str | None] = {}
@@ -104,9 +155,12 @@ class _InspectionReads:
         key = (relative, limit)
         if key in self.cache:
             return self.cache[key]
-        if self.handle is None:
-            self.handle = self.stack.enter_context(_open_root(self.root))
-        text = _read_from_root(self.handle, parts, limit)
+        if self.policy is not None:
+            text = _bounded_text(self.policy, parts, limit)
+        else:
+            if self.handle is None:
+                self.handle = self.stack.enter_context(_open_root(self.root))
+            text = _read_from_root(self.handle, parts, limit)
         # Charge for up to four bytes per Unicode character. Also bound the
         # number of keys so empty and oversized files can't grow the cache.
         size = 4 * len(text or "")
@@ -141,16 +195,25 @@ def read_inventory_text(
     root: Path, relative: str, limit: int = MAX_FILE_SIZE
 ) -> str | None:
     """Read bounded UTF-8 from an anchored regular file, refusing links."""
+    policy = policy_for(root)
+    if policy is not None:
+        policy.attempt_read(relative)
     parts = _components(relative)
     reads = _ACTIVE_READS.get()
-    if reads is not None and reads.root == root:
+    if reads is not None and reads.root == root and reads.policy is policy:
         return reads.read(relative, parts, limit)
+    if policy is not None:
+        return _bounded_text(policy, parts, limit)
     with _open_root(root) as handle:
         return _read_from_root(handle, parts, limit)
 
 
 def read_repository_bytes(root: Path, relative: str, limit: int) -> bytes | None:
     """Read a bounded binary repository resource with the same containment."""
+    policy = policy_for(root)
+    if policy is not None:
+        policy.attempt_read(relative)
+        return _bounded_bytes(policy, _components(relative), limit)
     parts = _components(relative)
     with _open_root(root) as handle, _open_file(handle, parts) as stream:
         data = stream.read(limit + 1)

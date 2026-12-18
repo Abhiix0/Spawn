@@ -4,6 +4,7 @@ import hashlib
 import warnings
 from pathlib import Path
 
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import repository_reads
 from spawn.inspection.base import Analyzer
 from spawn.inspection.discovery import (
@@ -52,6 +53,8 @@ def _evaluate(rule: Rule, context: RuleContext, budget: _Budget) -> RuleOutcome:
         result = rule.evaluate(context)
     except _LimitReached:
         return _limited(rule, Outcome.UNKNOWN)
+    except (AnalysisLimitExceeded, RootAuthorizationError):
+        raise
     except Exception:
         return RuleOutcome(
             rule.rule_id, rule.category, Outcome.FAILED, Reason.RULE_CRASHED

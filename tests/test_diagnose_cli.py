@@ -133,6 +133,32 @@ def test_partial_terminal_explains_findings_and_unresolved_checks(repo):
     assert "Confirmed findings are shown" in result.stdout
 
 
+def test_unsafe_filename_has_generic_incomplete_inventory_guidance(repo):
+    unsafe = repo / "private-inventory-canary\x1b.py"
+    try:
+        unsafe.touch()
+    except OSError as exc:
+        pytest.skip(f"Filesystem rejects control characters in filenames ({exc.errno})")
+
+    args = ["diagnose", str(repo)]
+    human = runner.invoke(app, args)
+    machine = runner.invoke(app, [*args, "--json"])
+    assert (human.exit_code, machine.exit_code) == (9, 9)
+    assert human.stderr == machine.stderr == ""
+    assert "Repository inventory is incomplete." in human.stdout
+    assert "Unreadable, unstable, or unsafe-to-report filesystem entries" in " ".join(
+        human.stdout.split()
+    )
+    report = from_json(machine.stdout)
+    assert report.coverage is Coverage.INVENTORY_INCOMPLETE
+    assert report.status.value == "partial"
+    assert not report.is_clean
+    for output in (human.stdout, machine.stdout):
+        assert "private-inventory-canary" not in output
+        assert "\x1b" not in output
+        assert str(repo) not in output
+
+
 def test_diagnose_help_explains_partial_exit_and_catalog():
     result = runner.invoke(app, ["diagnose", "--help"], env={"COLUMNS": "140"})
     assert result.exit_code == 0

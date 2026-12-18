@@ -1,0 +1,45 @@
+name: Spawnio diagnostics
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # Enable after this version is published.
+      - name: Install Spawnio
+        run: python -Im pip install "spawnio==1.4.0"
+
+      - name: Check static repository diagnostics
+        shell: bash
+        env:
+          REPORT: ${{ runner.temp }}/spawn-diagnostics.json
+        run: |
+          umask 077
+          status=0
+          spawn diagnose . --json --fail-on warning > "$REPORT" 2> "$REPORT.stderr" || status=$?
+          case "$status" in
+            0) echo "Spawnio diagnostics passed." ;;
+            8) echo "Spawnio found warning- or error-level issues." >&2 ;;
+            9) echo "Spawnio diagnostics were incomplete." >&2 ;;
+            7) echo "Spawnio could not inspect the repository root." >&2 ;;
+            2) echo "Spawnio received invalid CLI options." >&2 ;;
+            10) echo "Spawnio encountered an internal error." >&2 ;;
+            130) echo "Spawnio diagnostics were cancelled." >&2 ;;
+            *) echo "Spawnio diagnostics failed with exit code $status." >&2 ;;
+          esac
+          exit "$status"

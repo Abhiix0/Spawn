@@ -145,7 +145,7 @@ Running `spawn` with no arguments shows the banner, the installed version, and t
 
 ```
 SPAWN — scaffold your next project
-v1.3.1
+v1.4.0
 
 Commands
   create    Scaffold a new project
@@ -795,10 +795,10 @@ spawn doctor --fix --license mit
 
 ```bash
 spawn version
-# → Spawn v1.3.1
+# → Spawn v1.4.0
 
 spawn --version
-# → Spawn v1.3.1
+# → Spawn v1.4.0
 ```
 
 ### `spawn onboard`
@@ -933,6 +933,30 @@ Spawn stages all files, creates the initial commit, renames the branch to `main`
 
 ---
 
+## Python API
+
+The upcoming Python API is available when installed from this checkout. It
+provides typed, read-only reports for inspection, onboarding, and diagnostics.
+
+```python
+from spawn.api import inspect_repository, inspection_to_json
+
+report = inspect_repository(".")
+print(inspection_to_json(report), end="")
+```
+
+See the [Python API guide](docs/python-api.md) for installation, report status,
+and error handling.
+
+## MCP over stdio
+
+The optional MCP extra adds `spawn-mcp --root PATH` for static, read-only
+inspection, onboarding, and diagnostics of one approved repository.
+See the [MCP setup guide](docs/mcp.md) for installation and host configuration.
+
+See [consumer integrations](docs/consumer-integrations.md) for the runnable
+Python and MCP examples and the GitHub Actions diagnostics gate.
+
 ## Running the Tests
 
 ```bash
@@ -944,6 +968,12 @@ All tests should pass. If they don't, please [open an issue](https://github.com/
 ---
 
 ## Roadmap
+
+### Release candidate
+
+**v1.4.0** adds the typed Python analysis API, optional read-only MCP server,
+and CI consumer integrations. See the [release notes](docs/release-notes/v1.4.0.md).
+Publication is pending.
 
 ### Shipped
 

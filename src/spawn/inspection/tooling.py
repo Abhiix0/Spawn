@@ -64,6 +64,7 @@ import json
 import tomllib
 from pathlib import Path, PurePosixPath
 
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import MAX_FILE_SIZE, read_inventory_text
 from spawn.inspection.dependencies import parse_manifest
 from spawn.inspection.models import (
@@ -449,6 +450,8 @@ class ToolingAnalyzer:
                         "database driver declared; actual use and connectivity "
                         "not verified",
                     )
+        except (AnalysisLimitExceeded, RootAuthorizationError):
+            raise
         except Exception as exc:  # noqa: BLE001 - run() must never raise
             diagnostics.append(
                 Diagnostic(

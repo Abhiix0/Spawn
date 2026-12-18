@@ -143,7 +143,10 @@ def _display_info(config) -> tuple[str, list[str]] | None:
     return template_obj.name, steps
 
 
-@app.command()
+@app.command(
+    help="Scaffold a new project.",
+    epilog="Supported options: https://github.com/Abhiix0/Spawn/blob/main/docs/commands.md#per-template-prompt-flows",
+)
 def create(
     ctx: typer.Context,
     name: str = typer.Option(
@@ -155,10 +158,14 @@ def create(
         help="Template slug: backend-api, cli, automation, chatbot, agent, rag, data, mcp",
     ),
     framework: str = typer.Option(
-        None, "--framework", help="Framework choice for templates that support it"
+        None,
+        "--framework",
+        help="Available frameworks depend on the selected template.",
     ),
     provider: str = typer.Option(
-        None, "--provider", help="AI provider choice for chatbot/agent templates"
+        None,
+        "--provider",
+        help="Available AI providers depend on the selected template and framework.",
     ),
     cli_type: str = typer.Option(
         None, "--cli-type", help="CLI type for the cli template: utility or interactive"
@@ -514,7 +521,7 @@ def onboard_command(
                     )
             else:
                 summary = ", ".join(
-                    f"{count} {level}"
+                    f"{count} {level}{'s' if count > 1 and level != 'info' else ''}"
                     for level, count in report.diagnostic_counts().items()
                     if count
                 )

@@ -2,7 +2,15 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).parent.parent / "src" / "spawn"
-GUARDED = ("core", "generators", "templates", "utils", "github", "inspection")
+GUARDED = (
+    "core",
+    "generators",
+    "templates",
+    "utils",
+    "github",
+    "inspection",
+    "diagnostics",
+)
 
 
 def _imports_cli(tree: ast.AST) -> bool:
@@ -28,8 +36,10 @@ def _imports_cli(tree: ast.AST) -> bool:
 
 def test_no_module_outside_cli_imports_cli():
     offenders = []
+    modules = [SRC / "api.py", SRC / "onboarding.py"]
     for pkg in GUARDED:
-        for py in (SRC / pkg).rglob("*.py"):
-            if _imports_cli(ast.parse(py.read_text(encoding="utf-8"))):
-                offenders.append(py.relative_to(SRC).as_posix())
+        modules.extend((SRC / pkg).rglob("*.py"))
+    for py in modules:
+        if _imports_cli(ast.parse(py.read_text(encoding="utf-8"))):
+            offenders.append(py.relative_to(SRC).as_posix())
     assert not offenders, f"these modules import spawn.cli: {offenders}"

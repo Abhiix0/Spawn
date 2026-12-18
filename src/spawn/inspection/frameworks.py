@@ -9,6 +9,7 @@ import tomllib
 import warnings
 from pathlib import Path
 
+from spawn.inspection._policy import AnalysisLimitExceeded, RootAuthorizationError
 from spawn.inspection._reading import read_inventory_text
 from spawn.inspection.languages import table
 from spawn.inspection.models import (
@@ -174,6 +175,8 @@ class FrameworkDetector:
         try:
             for rel in inventory.files:
                 self._scan(target, rel, found, direct, diagnostics)
+        except (AnalysisLimitExceeded, RootAuthorizationError):
+            raise
         except Exception as exc:  # noqa: BLE001 - run() must never raise
             diagnostics.append(
                 Diagnostic(

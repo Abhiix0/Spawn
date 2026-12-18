@@ -3,6 +3,22 @@
 All notable changes to Spawn are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+## v1.4.0
+
+### Added
+
+- Expose read-only repository inspection, onboarding, and diagnostics through
+  `spawn.api`, with typed reports, canonical JSON, and a common exception for
+  unusable roots and fatal discovery failures.
+- Add an SDK-independent MCP analysis boundary with approved-root containment,
+  per-request resource ceilings, and filtered, size-bounded responses.
+- Add the optional `spawn-mcp --root PATH` stdio server for read-only repository
+  analysis using the official MCP Python SDK.
+- Add cross-interface conformance checks, consumer examples, and mandatory MCP
+  verification in CI and before publication.
+
 ## v1.3.1
 
 ### Fixed
