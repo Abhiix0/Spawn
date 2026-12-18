@@ -1,5 +1,47 @@
 # Spawnio v1.4.0 release verification
 
+## Independent audit follow-up (I06)
+
+The independent Claude audit of `f5c3ff1420053d32319dff9d18b9af2151ee7cf3`
+reported 2,630 passed, 13 skipped, and zero failures. It statically
+verified all 40 supported registry variants and smoke-tested all eight
+template families. It reported two low-severity findings and no confirmed
+critical, high-severity, or release-blocking defects.
+
+The follow-up fixes the onboarding warning and error plurals and explains
+possible causes of incomplete inventory in Diagnose. The control-character
+filename reproduced exit 9 with `inventory_incomplete`, partial status,
+and `is_clean: false` on Linux. Both JSON and terminal output withheld the
+unsafe name. Create help now describes the command and links to supported
+template, framework, and provider choices. Contributor documentation
+clarifies that the committed lockfile is available in the Git checkout.
+The version, dependency resolutions, report schemas, and source website
+contract remain unchanged.
+
+Fresh focused verification on Windows CPython 3.12.13 passed 282 tests
+with five skips and zero failures. The new control-character filename
+regression passed on Linux CPython 3.12.16 under UID 65534. The Windows
+filesystem rejected the name. Other focused skips covered unavailable
+symlinks, POSIX directory permissions, and another unsupported filename.
+
+The full Windows suite with `SPAWN_REQUIRE_MCP=1` passed 2,594 tests,
+with 53 platform-specific skips and zero failures (424.94 seconds).
+It ran using `uv run --locked --extra mcp pytest -q -ra`. Real stdio,
+conformance, and Windows junction tests passed. The POSIX SIGINT
+test was among the expected Windows skips.
+
+Locked Ruff lint and format checks, Python compilation, and
+`git diff --check` passed. The existing website export matched the checked-in
+manifest byte for byte after normalizing Windows line endings and passed
+JSON schema validation. The wheel and sdist passed clean offline installation
+and smoke checks for the base package, all three MCP tools, and the consumer
+recipe's complete, finding, and partial exit paths. Installed CLI checks
+also exercised the three user-facing corrections.
+
+The I05 matrix and measurements below describe the earlier candidate.
+The I06 wheel and source distribution have separate checksums and source
+provenance alongside the rebuilt artifacts.
+
 ## Source identity
 
 - Compatibility and performance baseline is the `v1.3.1` tag at

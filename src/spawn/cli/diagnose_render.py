@@ -27,7 +27,10 @@ _GROUPS = {
     Severity.INFO: ("INFORMATION", ACCENT_COLOR),
 }
 _COVERAGE = {
-    Coverage.INVENTORY_INCOMPLETE: "Repository inventory is incomplete.",
+    Coverage.INVENTORY_INCOMPLETE: (
+        "Repository inventory is incomplete. Unreadable, unstable, or "
+        "unsafe-to-report filesystem entries can prevent complete analysis."
+    ),
     Coverage.INSPECTION_INCOMPLETE: "Inspection evidence is incomplete.",
     Coverage.LIMIT_REACHED: "An analysis limit was reached.",
 }

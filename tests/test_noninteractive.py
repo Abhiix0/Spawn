@@ -3,9 +3,33 @@
 import json
 
 import pytest
+from typer.testing import CliRunner
 
+from spawn.cli.app import app
 from spawn.cli.noninteractive import build_config_from_args, build_config_from_file
 from spawn.core.exceptions import SpawnError
+
+
+def test_create_help_describes_command_and_option_dependencies():
+    runner = CliRunner()
+    main = runner.invoke(app, ["--help"], env={"COLUMNS": "160"})
+    create = runner.invoke(app, ["create", "--help"], env={"COLUMNS": "160"})
+    assert main.exit_code == create.exit_code == 0
+    assert any(
+        "create" in line and "Scaffold a new project." in line
+        for line in main.stdout.splitlines()
+    )
+    assert any(
+        "--framework" in line and "depend on the selected template." in line
+        for line in create.stdout.splitlines()
+    )
+    assert any(
+        "--provider" in line
+        and "depend on the selected template and framework." in line
+        for line in create.stdout.splitlines()
+    )
+    assert "docs/commands.md#per-template-prompt-flows" in create.stdout
+
 
 # ---------------------------------------------------------------------------
 # build_config_from_args — valid paths

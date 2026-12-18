@@ -13,6 +13,9 @@ Solo-maintained, but PRs are welcome. Here's what you need to know.
 
 ## Setup
 
+Run locked contributor checks from a Git checkout with its committed
+`uv.lock`. The source distribution supports installation and omits the lockfile.
+
 ```bash
 git clone https://github.com/Abhiix0/Spawn.git
 cd Spawn

@@ -6,6 +6,7 @@ import io
 import json
 import re
 import warnings
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,7 @@ from spawn.cli import onboard_render
 from spawn.cli.app import app
 from spawn.inspection import InspectionError
 from spawn.inspection import onboarding as composition
-from spawn.onboarding import build_onboarding_report
+from spawn.onboarding import OnboardingDiagnostic, build_onboarding_report
 
 runner = CliRunner()
 GOLDENS = Path(__file__).parent / "fixtures/static/onboarding"
@@ -150,6 +151,37 @@ def test_partial_report_sends_diagnostics_to_stderr(repo):
     assert terminal.exit_code == 0
     assert "~ Repository onboarding partial" in terminal.stdout
     assert "Repository onboarding complete" not in terminal.stdout
+
+
+@pytest.mark.parametrize(
+    ("warnings_count", "errors_count", "summary"),
+    [(1, 1, "1 warning, 1 error"), (5, 2, "5 warnings, 2 errors")],
+)
+def test_diagnostic_summary_pluralizes_only_warnings_and_errors(
+    repo, monkeypatch, warnings_count, errors_count, summary
+):
+    report = replace(
+        build_onboarding_report(repo),
+        diagnostics=(
+            (OnboardingDiagnostic("test.error", "error"),) * errors_count
+            + (OnboardingDiagnostic("test.warning", "warning"),) * warnings_count
+            + (OnboardingDiagnostic("test.info", "info"),) * 2
+        ),
+    )
+    monkeypatch.setattr("spawn.onboarding.build_onboarding_report", lambda path: report)
+    args = ["onboard", str(repo), "--json"]
+    result = runner.invoke(app, args)
+    detailed = runner.invoke(app, [*args, "--verbose"])
+    assert result.exit_code == detailed.exit_code == 0
+    assert (
+        result.stderr == f"onboard: 2 info, {summary}. Use --verbose for diagnostics.\n"
+    )
+    assert result.stdout == detailed.stdout
+    assert json.loads(result.stdout)["diagnostic_counts"] == {
+        "info": 2,
+        "warning": warnings_count,
+        "error": errors_count,
+    }
 
 
 def test_source_parser_warnings_do_not_escape_as_raw_diagnostics(repo):

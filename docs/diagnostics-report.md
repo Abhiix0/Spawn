@@ -45,6 +45,12 @@ have no evaluated checks and leave `is_clean` false.
 | Fatal discovery failure | `discovery_failed` | `failed` | None | `false` |
 | Invalid or unreadable root | `root_unavailable` | `failed` | None | `false` |
 
+An incomplete inventory can result from unreadable entries, entries that
+change during analysis, or names that are unsafe to report, such as filenames
+containing control characters. The terminal summary describes these possibilities
+without identifying a specific cause or printing unsafe names. Check whether the
+checkout is readable and stable and whether its filenames can be displayed safely.
+
 ## CLI exit codes
 
 Invalid arguments are rejected before analysis. A fatal root or discovery
