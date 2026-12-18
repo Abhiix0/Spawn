@@ -933,6 +933,21 @@ Spawn stages all files, creates the initial commit, renames the branch to `main`
 
 ---
 
+## Python API
+
+The upcoming Python API is available when installed from this checkout. It
+provides typed, read-only reports for inspection, onboarding, and diagnostics.
+
+```python
+from spawn.api import inspect_repository, inspection_to_json
+
+report = inspect_repository(".")
+print(inspection_to_json(report), end="")
+```
+
+See the [Python API guide](docs/python-api.md) for installation, report status,
+and error handling.
+
 ## Running the Tests
 
 ```bash

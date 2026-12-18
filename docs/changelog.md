@@ -3,6 +3,14 @@
 All notable changes to Spawn are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Added
+
+- Expose read-only repository inspection, onboarding, and diagnostics through
+  `spawn.api`, with typed reports, canonical JSON, and a common exception for
+  unusable roots and fatal discovery failures.
+
 ## v1.3.1
 
 ### Fixed

@@ -261,13 +261,16 @@ Code that analyses existing projects must not depend on the CLI. It obtains stat
 | Template catalogue | `core.registry.get_metadata()`, `list_templates()` |
 | Create a project | `generators.pipeline.generate_project(config)` |
 
-**Rule:** no module under `core/`, `generators/`, `templates/`, `utils/` or `github/` may import `spawn.cli`. `tests/test_boundaries.py` enforces this.
+The API facade, onboarding module, and modules under `inspection/`,
+`diagnostics/`, `core/`, `generators/`, `templates/`, `utils/`, and `github/`
+must remain independent of `spawn.cli`. `tests/test_boundaries.py` enforces this.
 
 To add a template: subclass `BaseTemplate` in `templates/<slug>/` and add a `TemplateMetadata` entry to `TEMPLATES` (see section 5).
 
 ## 10. Error model
 
-All Spawn errors derive from `SpawnError` (`core/exceptions.py`); each class carries the CLI `exit_code`. The CLI prints `❌ message` and exits with that code. See [Exit codes](commands.md#exit-codes).
+CLI-facing Spawn errors derive from `SpawnError` (`core/exceptions.py`) and
+carry an `exit_code`. See [Exit codes](commands.md#exit-codes).
 
 ## 11. Inspection pipeline
 
@@ -288,3 +291,17 @@ spawn inspect -> run_inspection -> validate root -> discover once -> analyzers -
 Analyzers only consume the inventory (plus bounded reads of files it lists); they do not walk the tree. Nothing is executed, installed, fetched or written. `.spawn/meta.json` is read at most once, as untrusted recorded metadata.
 
 **Module boundary:** `inspection/` never imports `spawn.cli`; `tests/test_boundaries.py` enforces this. Statuses and semantics are in [the inspection contract](inspection/inspection-contract.md); what is detected is in [supported technologies](inspection/supported-technologies.md).
+
+## 12. Public Python API
+
+`spawn.api` delegates to `run_inspection`, `build_onboarding_report`, and
+`run_diagnostics`. The CLI calls the same engines and uses the same canonical
+serializers. Each library call returns the engine's typed report and retains
+its evidence, status, and coverage. Observed-state reports are independent of
+the generation model `ProjectConfig`.
+
+The facade maps unusable roots and fatal discovery outcomes to
+`RepositoryAnalysisError` with a fixed message. Partial reports and diagnostic
+findings pass through. The CLI handles engine failures and report statuses
+according to its exit-code contract. Importing the facade requires no terminal
+and starts no analysis. See the [Python API guide](python-api.md).
